@@ -28,7 +28,7 @@ await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: 
 const page = await context.newPage();
 page.on("pageerror", (e) => check("ページでエラーが起きない", false, e.message));
 
-// 1. 初期表示
+// 1. 初期表示（プロジェクトのルールの欄はない）
 await page.goto(BASE);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
@@ -43,21 +43,7 @@ if (!(left >= NEEDED)) {
 await page.screenshot({ path: path.join(OUT, "01_initial.png"), fullPage: true });
 check("初期表示で見出しが出る", await page.getByRole("heading", { level: 1 }).isVisible());
 check("画像を選ぶ前のボタンは「点検する」と表示して押せない", (await page.getByRole("button", { name: "点検する", exact: true }).isDisabled()));
-
-// 2. プロジェクトのルールを画面から登録する
-await page.getByText("開いて編集").click();
-await page.getByLabel("使わない言葉").fill("リフレッシュ");
-await page.getByLabel("理由").fill("利用者に通じにくい");
-await page.getByRole("button", { name: "追加", exact: true }).first().click();
-await page.getByLabel("統一先の言葉").fill("ログアウト");
-await page.getByLabel("避ける言葉").fill("サインアウト");
-await page.getByRole("button", { name: "追加", exact: true }).nth(1).click();
-await page.getByLabel("そのほかのルール").fill("ボタンは「〜する」の形で書く");
-const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("shotreview.projects.v1")));
-const p0 = stored.projects[0];
-check("ルールが localStorage に保存される", p0.banned_terms[0]?.term === "リフレッシュ" && p0.preferred_terms[0]?.use === "ログアウト" && p0.notes[0] === "ボタンは「〜する」の形で書く");
-await page.screenshot({ path: path.join(OUT, "02_rules.png"), fullPage: true });
-await page.getByText("閉じる").click();
+check("プロジェクトのルールの欄を出さない", (await page.getByText("プロジェクトのルール").count()) === 0);
 
 // 3. 11枚追加すると10枚で止まる
 await page.locator('input[type="file"]').setInputFiles(SAMPLES.map(sample));
@@ -79,9 +65,6 @@ check("そのほかの文言の指摘は折りたたんで表示する", await p
 await openOthers();
 await page.waitForSelector("text=画面をまたいだ表記ゆれ", { timeout: 60_000 });
 await page.waitForFunction(() => !document.body.textContent.includes("すべての画面の文言を見比べています"), null, { timeout: 60_000 });
-const settings = page.locator("article", { hasText: "03_settings.jpg" });
-check("ルール照合の指摘が出る（03_settings）", (await settings.getByText("ルール照合").count()) >= 2);
-check("統一表記の修正案が出る（サインアウト→ログアウト）", await settings.getByText("「ログアウト」").first().isVisible().catch(() => false));
 const reserve = page.locator("article", { hasText: "01_reserve_home.jpg" });
 check("AIの残り文言を指摘する（01）", (await reserve.getByText(/AI-0[23]/).count()) >= 2);
 await page.screenshot({ path: path.join(OUT, "03_results.png"), fullPage: true });
