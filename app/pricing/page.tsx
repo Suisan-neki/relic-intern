@@ -11,7 +11,7 @@ export default function PricingPage() {
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <h1 className="text-2xl font-bold text-slate-900">料金プラン</h1>
-        <p className="mt-2 text-slate-600">点検した画面の枚数で選べます。どのプランも、画像と点検結果はサーバーに保存しません。</p>
+        <p className="mt-2 text-slate-600">点検した画面の枚数で選べます。医療機関の担当者や、医療機関のサイトを作る制作会社に向けたプランです。どのプランも、画像と点検結果はサーバーに保存しません。</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {PLANS.map((p) => (
             <section key={p.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">

@@ -61,3 +61,36 @@ export interface MedicalFinding {
   suggestion: string;
   reference: string;
 }
+
+/** 修正案を作る対象の行。表現そのものが問題になるルール（pattern）に当たった行だけ */
+export interface FixTarget {
+  line: string;
+  findings: { ruleId: string; title: string; matched: string; message: string }[];
+}
+
+export interface FixSuggestion {
+  /** 書き起こし（texts）の1要素をそのまま */
+  original: string;
+  rewritten: string;
+  /** この案で当たらなくなったルールの名前 */
+  resolved: string[];
+  reason: string;
+}
+
+/** 言い換えだけでは直せず、書き手に事実を確かめる必要がある行 */
+export interface FixNeedsInfo {
+  original: string;
+  question: string;
+}
+
+/** 再検査で表示しなかった案。案の中身は返さず、理由だけを返す */
+export interface FixBlocked {
+  original: string;
+  reason: string;
+}
+
+export interface FixResponse {
+  suggestions: FixSuggestion[];
+  needsInfo: FixNeedsInfo[];
+  blocked: FixBlocked[];
+}

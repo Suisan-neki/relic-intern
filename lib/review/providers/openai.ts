@@ -9,9 +9,9 @@ import {
   screenInstructions,
 } from "../prompt";
 import { parseCrossReview, parseScreenReview } from "../validate";
-import { REWRITE_INSTRUCTIONS, REWRITE_SCHEMA, REWRITE_USER_PREFIX } from "@/lib/rewrite/prompt";
-import { parseSuggestions } from "@/lib/rewrite/filter";
-import type { RewriteSuggestion } from "@/lib/rewrite/types";
+import { FIX_INSTRUCTIONS, FIX_SCHEMA, fixInput } from "@/lib/medicalAd/fixPrompt";
+import { parseFixes } from "@/lib/medicalAd/fix";
+import type { FixTarget } from "@/lib/medicalAd/types";
 import type { CrossReview, ProjectRules, ScreenReview } from "../types";
 import type { ImageInput } from "./types";
 
@@ -77,18 +77,18 @@ export async function crossWithOpenAI(screens: { name: string; texts: string[] }
   }
 }
 
-/** AIっぽい言い回しの書き直し案。画像は送らず、書き起こしだけを送る */
-export async function rewriteWithOpenAI(texts: string[]): Promise<RewriteSuggestion[]> {
+/** 医療広告ガイドラインの指摘に対する修正案。画像は送らず、書き起こしと当たった行だけを送る */
+export async function fixWithOpenAI(texts: string[], targets: FixTarget[]) {
   try {
     const resp = await getClient().responses.create({
       model: model(),
-      instructions: REWRITE_INSTRUCTIONS,
+      instructions: FIX_INSTRUCTIONS,
       reasoning: { effort: "medium" },
-      input: REWRITE_USER_PREFIX + texts.join("\n"),
-      text: { format: { type: "json_schema", name: "rewrite", schema: REWRITE_SCHEMA as unknown as Record<string, unknown>, strict: true } },
+      input: fixInput(texts, targets),
+      text: { format: { type: "json_schema", name: "medical_ad_fix", schema: FIX_SCHEMA as unknown as Record<string, unknown>, strict: true } },
     });
-    const parsed = parseSuggestions(resp.output_text);
-    if (!parsed) throw Errors.upstreamFailed(new Error("invalid rewrite shape"));
+    const parsed = parseFixes(resp.output_text);
+    if (!parsed) throw Errors.upstreamFailed(new Error("invalid fix shape"));
     return parsed;
   } catch (e) {
     throw mapError(e);

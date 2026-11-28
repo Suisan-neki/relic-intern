@@ -1,6 +1,6 @@
 // サービス名と料金プランはここだけで管理する。値は事前フィードバックの仮説をもとにしたもので、発表前に決め直す
 export const SITE_NAME = "ShotReview";
-export const SITE_TAGLINE = "公開前の画面を、スクリーンショットで点検";
+export const SITE_TAGLINE = "医療機関の画面を、医療広告ガイドラインで点検";
 
 export const FREE_LIMIT = Number(process.env.NEXT_PUBLIC_FREE_LIMIT ?? 5) || 5;
 
@@ -11,7 +11,7 @@ export const PLANS = [
     price: "0円",
     unit: "",
     screens: `月${FREE_LIMIT}枚まで`,
-    features: ["画面ごとの点検", "画面をまたいだ表記ゆれの点検", "修正指示のコピー"],
+    features: ["医療広告ガイドラインの点検", "ガイドラインに沿った修正案", "修正指示のコピー"],
   },
   {
     id: "personal",
@@ -19,7 +19,7 @@ export const PLANS = [
     price: "980円",
     unit: "/月",
     screens: "月100枚まで",
-    features: ["無料プランのすべて", "プロジェクトのルールを複数登録"],
+    features: ["無料プランのすべて", "プロジェクトのルールを複数登録", "ガイドラインの改正に合わせたルールの更新"],
   },
   {
     id: "team",
