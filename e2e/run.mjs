@@ -196,7 +196,7 @@ await page.evaluate(() => localStorage.removeItem("shotreview.usage.v1"));
 // 13. ログインと料金プラン
 await page.goto(`${BASE}/pricing`);
 await page.screenshot({ path: path.join(OUT, "06_pricing.png"), fullPage: true });
-check("料金プランが3つ出る", (await page.locator("main section").count()) === 3);
+check("料金プランが2つ出る", (await page.locator("main section").count()) === 2);
 await page.goto(`${BASE}/login`);
 check(
   "Google と GitHub のログインは準備中で押せない",
