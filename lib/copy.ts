@@ -1,4 +1,5 @@
 import type { MedicalFinding } from "./medicalAd/types";
+import type { RewriteSuggestion } from "./rewrite/types";
 import type { CrossFinding, Finding } from "./review/types";
 
 const SEVERITY_LABEL = { high: "high", medium: "medium", low: "low" } as const;
@@ -23,7 +24,7 @@ function medicalLines(f: MedicalFinding): string[] {
 
 /** AI エージェントにそのまま貼れる修正指示（設計書 8章） */
 export function toMarkdown(
-  screens: { name: string; findings: Finding[]; medical?: MedicalFinding[] }[],
+  screens: { name: string; findings: Finding[]; medical?: MedicalFinding[]; rewrites?: RewriteSuggestion[] }[],
   cross: CrossFinding[] = [],
 ): string {
   const parts = ["以下の画面の文言を修正してください。"];
@@ -38,8 +39,16 @@ export function toMarkdown(
   }
   for (const s of screens) {
     const medical = s.medical ?? [];
-    if (!s.findings.length && !medical.length) continue;
-    parts.push([`## 画面: ${s.name}`, ...s.findings.flatMap(findingLines), ...medical.flatMap(medicalLines)].join("\n"));
+    const rewrites = s.rewrites ?? [];
+    if (!s.findings.length && !medical.length && !rewrites.length) continue;
+    parts.push(
+      [
+        `## 画面: ${s.name}`,
+        ...s.findings.flatMap(findingLines),
+        ...medical.flatMap(medicalLines),
+        ...rewrites.flatMap((r) => [`- [言い回し] 「${r.original}」`, `  - 修正案: 「${r.rewritten}」`, `  - 理由: ${r.reason}`]),
+      ].join("\n"),
+    );
   }
   return parts.join("\n\n") + "\n";
 }

@@ -6,6 +6,7 @@ import type { Finding, ScreenReviewResponse } from "@/lib/review/types";
 import type { MedicalFinding } from "@/lib/medicalAd/types";
 import { SeverityBadge, Tag } from "./Badges";
 import { MedicalAdFindings } from "./MedicalAdFindings";
+import { RewritePanel, type RewriteState } from "./RewritePanel";
 
 export type ItemStatus = "queued" | "running" | "done" | "error";
 
@@ -17,6 +18,8 @@ export type ScreenItem = {
   tall?: boolean;
   result?: ScreenReviewResponse;
   error?: string;
+  /** AIっぽい言い回しの書き直し案。点検し直したら消す */
+  rewrite?: RewriteState;
 };
 
 const STATUS_TEXT: Record<ItemStatus, string> = { queued: "点検待ち", running: "点検中…", done: "点検済み", error: "点検できませんでした" };
@@ -57,6 +60,7 @@ export function ScreenCard({
   visible,
   medical,
   onRetry,
+  onRewrite,
   onRemove,
   onCopy,
   disabled,
@@ -66,6 +70,7 @@ export function ScreenCard({
   /** 医療広告ガイドラインの指摘。チェックしない設定のときは null */
   medical: MedicalFinding[] | null;
   onRetry: () => void;
+  onRewrite: () => void;
   onRemove: () => void;
   onCopy: () => void;
   disabled: boolean;
@@ -73,6 +78,7 @@ export function ScreenCard({
   const total = item.result?.findings.length ?? 0;
   const hidden = total - visible.length;
   const medicalCount = medical?.length ?? 0;
+  const rewriteCount = item.rewrite?.status === "done" ? item.rewrite.result.suggestions.length : 0;
   return (
     <article className="rounded-xl border border-slate-200 bg-white" aria-busy={item.status === "running"}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
@@ -81,7 +87,7 @@ export function ScreenCard({
         </h3>
         <div className="flex items-center gap-2 text-sm">
           <span className={item.status === "error" ? "text-red-700" : "text-slate-500"}>{STATUS_TEXT[item.status]}</span>
-          {item.status === "done" && total + medicalCount > 0 && (
+          {item.status === "done" && total + medicalCount + rewriteCount > 0 && (
             <button type="button" className="rounded-md border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50" onClick={onCopy}>
               この画面の指摘をコピー
             </button>
@@ -139,6 +145,9 @@ export function ScreenCard({
                 </>
               )}
               {medical && <MedicalAdFindings findings={medical} />}
+              {item.result.texts.length > 0 && (
+                <RewritePanel state={item.rewrite ?? { status: "idle" }} onRun={onRewrite} disabled={disabled} />
+              )}
             </>
           )}
         </div>

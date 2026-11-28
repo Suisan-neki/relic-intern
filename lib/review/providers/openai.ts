@@ -9,6 +9,9 @@ import {
   screenInstructions,
 } from "../prompt";
 import { parseCrossReview, parseScreenReview } from "../validate";
+import { REWRITE_INSTRUCTIONS, REWRITE_SCHEMA, REWRITE_USER_PREFIX } from "@/lib/rewrite/prompt";
+import { parseSuggestions } from "@/lib/rewrite/filter";
+import type { RewriteSuggestion } from "@/lib/rewrite/types";
 import type { CrossReview, ProjectRules, ScreenReview } from "../types";
 import type { ImageInput } from "./types";
 
@@ -69,6 +72,24 @@ export async function crossWithOpenAI(screens: { name: string; texts: string[] }
       text: { format: { type: "json_schema", name: "cross_review", schema: CROSS_SCHEMA, strict: true } },
     });
     return parseCrossReview(resp.output_text);
+  } catch (e) {
+    throw mapError(e);
+  }
+}
+
+/** AIっぽい言い回しの書き直し案。画像は送らず、書き起こしだけを送る */
+export async function rewriteWithOpenAI(texts: string[]): Promise<RewriteSuggestion[]> {
+  try {
+    const resp = await getClient().responses.create({
+      model: model(),
+      instructions: REWRITE_INSTRUCTIONS,
+      reasoning: { effort: "medium" },
+      input: REWRITE_USER_PREFIX + texts.join("\n"),
+      text: { format: { type: "json_schema", name: "rewrite", schema: REWRITE_SCHEMA as unknown as Record<string, unknown>, strict: true } },
+    });
+    const parsed = parseSuggestions(resp.output_text);
+    if (!parsed) throw Errors.upstreamFailed(new Error("invalid rewrite shape"));
+    return parsed;
   } catch (e) {
     throw mapError(e);
   }
