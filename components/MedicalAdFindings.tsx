@@ -44,8 +44,8 @@ function MedicalItem({ f }: { f: MedicalFinding }) {
 /** 画面1枚分の医療広告ガイドラインの指摘 */
 export function MedicalAdFindings({ findings }: { findings: MedicalFinding[] }) {
   return (
-    <section className="mt-4 border-t border-slate-200 pt-3" aria-label="医療広告ガイドラインの指摘">
-      <h4 className="text-sm font-semibold text-slate-800">医療広告ガイドライン</h4>
+    <section aria-label="医療広告ガイドラインの指摘">
+      <h4 className="font-semibold text-slate-900">医療広告ガイドラインの指摘</h4>
       {findings.length === 0 ? (
         <p className="mt-1 text-sm text-slate-700">ガイドラインのルールに当てはまる表現は見つかりませんでした。</p>
       ) : (

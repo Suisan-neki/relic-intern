@@ -7,8 +7,6 @@ import type { ProjectRules } from "./review/types";
 export const PROJECTS_KEY = "shotreview.projects.v1";
 export const USAGE_KEY = "shotreview.usage.v1";
 export const SESSION_KEY = "shotreview.session.v1";
-/** 医療広告ガイドラインでも点検するか（true / false） */
-export const MEDICAL_AD_KEY = "shotreview.medicalAd.v1";
 
 const listeners = new Set<() => void>();
 

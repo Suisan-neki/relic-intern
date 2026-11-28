@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: `${SITE_NAME} | ${SITE_TAGLINE}`,
   description:
-    "スクリーンショットをアップロードすると、AIとの開発で残りやすい文言、分かりにくい表現、情報の配置の問題を画面ごとに一覧で返します。",
+    "医療機関のWebサイトやアプリのスクリーンショットから、医療広告ガイドラインで問題になりやすい表現を画面ごとに見つけ、ガイドラインに沿った修正案を出します。",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

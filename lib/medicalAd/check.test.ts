@@ -24,6 +24,14 @@ test("全角の英数字・記号も半角にそろえて判定する", () => {
   assert.ok(ids("１００％安全です").includes("false-absolute-safety"));
 });
 
+test("一番の意味でない「全国一律」「全国1000店舗」「No.10」は比較優良広告として扱わない", () => {
+  assert.ok(!ids("送料は全国一律500円です").includes("comparative-superlative"));
+  assert.ok(!ids("全国1000店舗で受け取れます").includes("comparative-superlative"));
+  assert.ok(!ids("診察券 No.10").includes("comparative-superlative"));
+  assert.ok(ids("全国一の症例数").includes("comparative-superlative"));
+  assert.ok(ids("県内1の実績").includes("comparative-superlative"));
+});
+
 test("医療用語の「最高血圧」は比較優良広告として扱わない", () => {
   assert.ok(!ids("最高血圧が140以上の方はご相談ください").includes("comparative-superlative"));
 });

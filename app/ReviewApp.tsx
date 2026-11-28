@@ -7,17 +7,18 @@ import { RulesPanel, useActiveProject } from "@/components/RulesPanel";
 import { ScreenCard, type ScreenItem } from "@/components/ScreenCard";
 import { SEVERITY_TEXT } from "@/components/Badges";
 import { MEDICAL_SEVERITY_TEXT } from "@/components/MedicalAdFindings";
-import { ClientError, postCross, postReview, postRewrite } from "@/lib/api";
+import { ClientError, postCross, postFix, postReview } from "@/lib/api";
 import { copyText, toMarkdown } from "@/lib/copy";
 import { ACCEPT_TYPES, ImageError, type PreparedImage, prepareImage } from "@/lib/image";
 import { checkTexts } from "@/lib/medicalAd/check";
+import { fixTargets } from "@/lib/medicalAd/fix";
 import { medicalAdRulePack } from "@/lib/medicalAd/rules";
 import type { MedicalFinding } from "@/lib/medicalAd/types";
 import { rulesProblem } from "@/lib/review/limits";
 import { CATEGORIES, type CategoryId, categoryOf } from "@/lib/review/rules";
 import type { Finding, ProjectRules, Severity } from "@/lib/review/types";
 import { FREE_LIMIT } from "@/lib/site";
-import { DEFAULT_USAGE, MEDICAL_AD_KEY, USAGE_KEY, type Usage, addUsage, useStoredJSON, usedThisMonth } from "@/lib/storage";
+import { DEFAULT_USAGE, USAGE_KEY, type Usage, addUsage, useStoredJSON, usedThisMonth } from "@/lib/storage";
 
 const MAX_FILES = 10;
 const CONCURRENCY = 3;
@@ -46,7 +47,6 @@ function uniqueName(name: string, taken: Set<string>) {
 export function ReviewApp() {
   const { active } = useActiveProject();
   const [usage] = useStoredJSON<Usage>(USAGE_KEY, DEFAULT_USAGE);
-  const [medicalOn, setMedicalOn] = useStoredJSON<boolean>(MEDICAL_AD_KEY, false);
   const [items, setItems] = useState<ScreenItem[]>([]);
   const [cross, setCross] = useState<CrossState>({ status: "idle" });
   const [running, setRunning] = useState(false);
@@ -179,7 +179,7 @@ export function ReviewApp() {
     setCross({ status: "idle" });
     const rules = rulesForRequest();
     updateItems((prev) =>
-      prev.map((x) => (ids.includes(x.id) ? { ...x, status: "queued", result: undefined, error: undefined, rewrite: undefined } : x)),
+      prev.map((x) => (ids.includes(x.id) ? { ...x, status: "queued", result: undefined, error: undefined, fix: undefined } : x)),
     );
     await pool(ids, CONCURRENCY, (id) => reviewOne(id, rules));
     // 画面横断の照合が終わるまで、画面の追加・削除と再点検を止めておく
@@ -187,24 +187,18 @@ export function ReviewApp() {
     setRunning(false);
   };
 
-  const rewriteOne = async (id: string) => {
+  const fixOne = async (id: string) => {
     const item = itemsRef.current.find((x) => x.id === id);
     if (!item?.result) return;
-    patch(id, { rewrite: { status: "running" } });
+    patch(id, { fix: { status: "running" } });
     try {
-      const result = await postRewrite(item.result.texts, rulesForRequest(), medicalOn);
+      const result = await postFix(item.result.texts, rulesForRequest());
       // 待っている間に点検し直された画面には、古い書き起こしの案を付けない
       if (itemsRef.current.find((x) => x.id === id)?.result !== item.result) return;
-      patch(id, { rewrite: { status: "done", result } });
+      patch(id, { fix: { status: "done", result } });
     } catch (e) {
-      patch(id, { rewrite: { status: "error", message: e instanceof ClientError ? e.message : "書き直し案を作れませんでした。もう一度お試しください。" } });
+      patch(id, { fix: { status: "error", message: e instanceof ClientError ? e.message : "修正案を作れませんでした。もう一度お試しください。" } });
     }
-  };
-
-  const toggleMedical = (on: boolean) => {
-    setMedicalOn(on);
-    // 書き直し案は医療広告のルールでも再検査しているので、切り替えたら作り直してもらう
-    updateItems((prev) => prev.map((x) => (x.rewrite?.status === "done" ? { ...x, rewrite: undefined } : x)));
   };
 
   const pending = items.filter((x) => x.status === "queued" || x.status === "error");
@@ -217,17 +211,18 @@ export function ReviewApp() {
     (fs: Finding[]) => fs.filter((f) => sevFilter[f.severity] && catFilter[categoryOf(f.rule_id)]),
     [sevFilter, catFilter],
   );
-  // 医療広告の判定はAIを使わないルール照合なので、書き起こしがあればブラウザでその場で判定する。
-  // 点検後に切り替えても、画像を送り直さずに結果が出る
+  // 医療広告の判定はAIを使わないルール照合なので、書き起こしがあればブラウザでその場で判定する
   const medicalById = useMemo(() => {
-    const m = new Map<string, MedicalFinding[]>();
-    if (!medicalOn) return m;
-    doneItems.forEach((x) => m.set(x.id, checkTexts(x.result!.texts, medicalAdRulePack)));
+    const m = new Map<string, { findings: MedicalFinding[]; fixable: boolean }>();
+    doneItems.forEach((x) =>
+      m.set(x.id, { findings: checkTexts(x.result!.texts, medicalAdRulePack), fixable: fixTargets(x.result!.texts).length > 0 }),
+    );
     return m;
-  }, [doneItems, medicalOn]);
+  }, [doneItems]);
+  const medicalOf = (id: string) => medicalById.get(id)?.findings ?? [];
   const medicalCounts = useMemo(() => {
     const c = { high: 0, review: 0 };
-    medicalById.forEach((fs) => fs.forEach((f) => c[f.severity]++));
+    medicalById.forEach((m) => m.findings.forEach((f) => c[f.severity]++));
     return c;
   }, [medicalById]);
 
@@ -237,11 +232,11 @@ export function ReviewApp() {
     return c;
   }, [doneItems]);
 
-  const rewritesOf = (x: ScreenItem) => (x.rewrite?.status === "done" ? x.rewrite.result.suggestions : []);
+  const fixesOf = (x: ScreenItem) => (x.fix?.status === "done" ? x.fix.result : undefined);
 
   const copyAll = async () => {
     const md = toMarkdown(
-      doneItems.map((x) => ({ name: x.name, findings: visibleOf(x.result!.findings), medical: medicalById.get(x.id), rewrites: rewritesOf(x) })),
+      doneItems.map((x) => ({ name: x.name, findings: visibleOf(x.result!.findings), medical: medicalOf(x.id), fixes: fixesOf(x) })),
       cross.status === "done" ? cross.findings : [],
     );
     setToast((await copyText(md)) ? "指摘をコピーしました" : "コピーできませんでした");
@@ -254,10 +249,10 @@ export function ReviewApp() {
         name: x.name,
         screen_purpose: x.result!.screen_purpose,
         findings: x.result!.findings,
-        ...(medicalOn && { medical_ad_findings: medicalById.get(x.id) ?? [] }),
-        ...(x.rewrite?.status === "done" && { rewrite_suggestions: x.rewrite.result.suggestions }),
+        medical_ad_findings: medicalOf(x.id),
+        ...(x.fix?.status === "done" && { medical_ad_fixes: x.fix.result.suggestions, medical_ad_needs_info: x.fix.result.needsInfo }),
       })),
-      ...(medicalOn && { medical_ad_rule_pack: { name: medicalAdRulePack.name, version: medicalAdRulePack.version, based_on: medicalAdRulePack.basedOn } }),
+      medical_ad_rule_pack: { name: medicalAdRulePack.name, version: medicalAdRulePack.version, based_on: medicalAdRulePack.basedOn },
       cross_findings: cross.status === "done" ? cross.findings : [],
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -289,11 +284,7 @@ export function ReviewApp() {
       >
         <p className="text-slate-700">点検したい画面のスクリーンショットをここにドラッグ&ドロップ</p>
         <p className="mt-1 text-sm text-slate-500">PNG、JPEG、WebP・最大{MAX_FILES}枚・1枚10MBまで</p>
-        <label className="mt-4 inline-flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="h-4 w-4" checked={medicalOn} onChange={(e) => toggleMedical(e.target.checked)} />
-          医療広告ガイドラインでも点検する
-        </label>
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40"
@@ -338,21 +329,26 @@ export function ReviewApp() {
       {doneItems.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white p-4" aria-label="結果の概要">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-slate-800">
-              <strong>{doneItems.length}</strong>画面で
-              {SEVERITIES.map((s) => (
-                <span key={s} className="ml-3 text-sm">
-                  {SEVERITY_TEXT[s]} <strong className="text-base">{counts[s]}</strong>件
+            <div>
+              <p className="text-slate-800">
+                <strong>{doneItems.length}</strong>画面で、医療広告ガイドラインの
+                <span className="ml-2">
+                  {MEDICAL_SEVERITY_TEXT.high} <strong className="text-lg text-red-700">{medicalCounts.high}</strong>件
                 </span>
-              ))}
-              {medicalOn && (
-                <span className="ml-3 text-sm">
-                  医療広告 {MEDICAL_SEVERITY_TEXT.high} <strong className="text-base">{medicalCounts.high}</strong>件・{MEDICAL_SEVERITY_TEXT.review}{" "}
-                  <strong className="text-base">{medicalCounts.review}</strong>件
+                <span className="ml-2">
+                  {MEDICAL_SEVERITY_TEXT.review} <strong className="text-lg text-amber-800">{medicalCounts.review}</strong>件
                 </span>
-              )}
-              {failedCount > 0 && <span className="ml-3 text-sm font-medium text-red-700">点検できなかった画面 {failedCount}枚</span>}
-            </p>
+                {failedCount > 0 && <span className="ml-3 text-sm font-medium text-red-700">点検できなかった画面 {failedCount}枚</span>}
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                そのほかの文言の指摘
+                {SEVERITIES.map((s) => (
+                  <span key={s} className="ml-2">
+                    {SEVERITY_TEXT[s]} {counts[s]}件
+                  </span>
+                ))}
+              </p>
+            </div>
             <div className="flex gap-2">
               <button type="button" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700" onClick={copyAll}>
                 {filtered ? "絞り込んだ指摘をコピー" : "指摘をすべてコピー"}
@@ -362,7 +358,8 @@ export function ReviewApp() {
               </button>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="絞り込み">
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="そのほかの文言の指摘の絞り込み">
+            <span className="text-sm text-slate-500">そのほかの文言の指摘を絞り込む:</span>
             {SEVERITIES.map((s) => (
               <button key={s} type="button" aria-pressed={sevFilter[s]} className={chip(sevFilter[s])} onClick={() => setSevFilter({ ...sevFilter, [s]: !sevFilter[s] })}>
                 {SEVERITY_TEXT[s]}
@@ -386,14 +383,15 @@ export function ReviewApp() {
             key={item.id}
             item={item}
             visible={item.result ? visibleOf(item.result.findings) : []}
-            medical={medicalOn ? (medicalById.get(item.id) ?? null) : null}
+            medical={medicalOf(item.id)}
+            fixable={medicalById.get(item.id)?.fixable ?? false}
             disabled={running}
             onRetry={() => run([item.id])}
-            onRewrite={() => rewriteOne(item.id)}
+            onFix={() => fixOne(item.id)}
             onRemove={() => removeItem(item.id)}
             onCopy={async () => {
               const md = toMarkdown([
-                { name: item.name, findings: visibleOf(item.result!.findings), medical: medicalById.get(item.id), rewrites: rewritesOf(item) },
+                { name: item.name, findings: visibleOf(item.result!.findings), medical: medicalOf(item.id), fixes: fixesOf(item) },
               ]);
               setToast((await copyText(md)) ? `${item.name}の指摘をコピーしました` : "コピーできませんでした");
             }}

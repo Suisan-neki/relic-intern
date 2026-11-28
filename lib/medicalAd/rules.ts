@@ -14,7 +14,7 @@ const GUIDELINE_URL = "https://www.mhlw.go.jp/content/001683594.pdf";
 export const medicalAdRulePack: MedicalRulePack = {
   id: "jp-medical-ad",
   name: "医療広告ガイドライン",
-  version: "2026.11.0",
+  version: "2026.11.1",
   basedOn: [
     {
       title: "医業若しくは歯科医業又は病院若しくは診療所に関する広告等に関する指針（医療広告等ガイドライン）",
@@ -99,8 +99,9 @@ export const medicalAdRulePack: MedicalRulePack = {
       severity: "high",
       title: "最上級・一番であることの表現",
       patterns: [
-        /(日本|全国|世界|県内|都内|府内|道内|市内|地域|業界)(一|1|No\.?\s?1|ナンバーワン|トップ)/g,
-        /No\.?\s?1|ナンバーワン|ナンバー1/g,
+        // 「全国一律」「全国1000店舗」「No.10」のような、一番の意味でない表現は除く
+        /(日本|全国|世界|県内|都内|府内|道内|市内|地域|業界)(一(?![律部斉般緒帯円周時度回同丸体])|1(?![\d,.])|No\.?\s?1(?!\d)|ナンバーワン|トップ)/g,
+        /No\.?\s?1(?!\d)|ナンバーワン|ナンバー1(?!\d)/g,
         /最高(の|峰|水準|品質|レベル)?(医療|技術|治療|設備)?/g,
         /日本有数|トップクラス/g,
       ],

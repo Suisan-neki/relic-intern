@@ -1,5 +1,4 @@
-import type { MedicalFinding } from "./medicalAd/types";
-import type { RewriteSuggestion } from "./rewrite/types";
+import type { FixResponse, MedicalFinding } from "./medicalAd/types";
 import type { CrossFinding, Finding } from "./review/types";
 
 const SEVERITY_LABEL = { high: "high", medium: "medium", low: "low" } as const;
@@ -24,7 +23,7 @@ function medicalLines(f: MedicalFinding): string[] {
 
 /** AI エージェントにそのまま貼れる修正指示（設計書 8章） */
 export function toMarkdown(
-  screens: { name: string; findings: Finding[]; medical?: MedicalFinding[]; rewrites?: RewriteSuggestion[] }[],
+  screens: { name: string; findings: Finding[]; medical?: MedicalFinding[]; fixes?: FixResponse }[],
   cross: CrossFinding[] = [],
 ): string {
   const parts = ["以下の画面の文言を修正してください。"];
@@ -39,14 +38,17 @@ export function toMarkdown(
   }
   for (const s of screens) {
     const medical = s.medical ?? [];
-    const rewrites = s.rewrites ?? [];
-    if (!s.findings.length && !medical.length && !rewrites.length) continue;
+    const fixes = s.fixes?.suggestions ?? [];
+    const needsInfo = s.fixes?.needsInfo ?? [];
+    if (!s.findings.length && !medical.length && !fixes.length && !needsInfo.length) continue;
+    // 医療広告の指摘を先に並べる
     parts.push(
       [
         `## 画面: ${s.name}`,
-        ...s.findings.flatMap(findingLines),
         ...medical.flatMap(medicalLines),
-        ...rewrites.flatMap((r) => [`- [言い回し] 「${r.original}」`, `  - 修正案: 「${r.rewritten}」`, `  - 理由: ${r.reason}`]),
+        ...fixes.flatMap((f) => [`- [医療広告・修正案] 「${f.original}」`, `  - 修正案: 「${f.rewritten}」`, `  - 理由: ${f.reason}`]),
+        ...needsInfo.flatMap((n) => [`- [医療広告・要確認] 「${n.original}」`, `  - 確かめること: ${n.question}`]),
+        ...s.findings.flatMap(findingLines),
       ].join("\n"),
     );
   }

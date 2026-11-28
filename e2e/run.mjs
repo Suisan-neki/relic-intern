@@ -32,8 +32,8 @@ page.on("pageerror", (e) => check("ページでエラーが起きない", false,
 await page.goto(BASE);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
-// 手順4〜10で合わせて13枚を点検する。枠が足りないと手順4で1枚も送られず、待ち続けてしまうので先に確かめる
-const NEEDED = 13;
+// 手順4〜11で合わせて15枚を点検する。枠が足りないと手順4で1枚も送られず、待ち続けてしまうので先に確かめる
+const NEEDED = 15;
 const left = await page.evaluate(() => Number((document.body.textContent.match(/今月の残り\s*(\d+)/) ?? [])[1]));
 if (!(left >= NEEDED)) {
   console.error(`無料枠の残りが${left}枚で、検証に必要な${NEEDED}枚に足りません。NEXT_PUBLIC_FREE_LIMIT=20 を付けてサーバーを起動し直してください。`);
@@ -73,6 +73,10 @@ await page.waitForFunction(() => document.querySelectorAll("article[aria-busy='t
 const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
 const doneCount = await page.locator("article header", { hasText: "点検済み" }).count();
 check("10枚すべてに結果が出る", doneCount === 10, `点検済み${doneCount}枚、所要${elapsed}秒`);
+// 医療広告以外の指摘（そのほかの文言の指摘）は折りたたんで表示するので、確かめる前に開く
+const openOthers = () => page.evaluate(() => document.querySelectorAll('details[data-testid="other-findings"]').forEach((d) => (d.open = true)));
+check("そのほかの文言の指摘は折りたたんで表示する", await page.evaluate(() => [...document.querySelectorAll('details[data-testid="other-findings"]')].every((d) => !d.open)));
+await openOthers();
 await page.waitForSelector("text=画面をまたいだ表記ゆれ", { timeout: 60_000 });
 await page.waitForFunction(() => !document.body.textContent.includes("すべての画面の文言を見比べています"), null, { timeout: 60_000 });
 const settings = page.locator("article", { hasText: "03_settings.jpg" });
@@ -150,7 +154,33 @@ await card9.getByText("点検済み").waitFor({ timeout: 120_000 });
 check("再試行ボタンで点検できる", true);
 await page.unroute("**/api/review");
 
-// 11. 無料枠を超えると案内が出る
+// 11. 医療広告ガイドラインの点検と修正案
+await card9.getByRole("button", { name: /一覧から外す/ }).click();
+await page.locator('input[type="file"]').setInputFiles([path.join(ROOT, "samples", "medical", "clinic_ad.jpg"), path.join(ROOT, "samples", "medical", "clinic_ad_fixed.jpg")]);
+await page.getByRole("button", { name: "点検する（2枚）" }).click();
+await page.waitForFunction(() => [...document.querySelectorAll("article header")].every((h) => /点検済み|点検できませんでした/.test(h.textContent)), null, { timeout: 120_000 });
+const clinic = page.locator("article", { hasText: "clinic_ad.jpg" }).filter({ hasNotText: "clinic_ad_fixed.jpg" });
+const clinicFixed = page.locator("article", { hasText: "clinic_ad_fixed.jpg" });
+const medicalText = await clinic.locator('section[aria-label="医療広告ガイドラインの指摘"]').innerText();
+check(
+  "医療広告の指摘が出る（絶対安全、No.1、体験談、自由診療の記載不足）",
+  ["絶対的な安全性・成功の表現", "最上級・一番であることの表現", "患者の体験談・感想", "自由診療の説明に必要な事項の不足"].every((t) => medicalText.includes(t)),
+);
+check("修正後の画面には医療広告の指摘が出ない", await clinicFixed.getByText("ガイドラインのルールに当てはまる表現は見つかりませんでした。").isVisible());
+check("言い換えで直せる指摘がない画面には修正案の欄を出さない", (await clinicFixed.locator('section[aria-label="ガイドラインに沿った修正案"]').count()) === 0);
+const fixPanel = clinic.locator('section[aria-label="ガイドラインに沿った修正案"]');
+await fixPanel.getByRole("button", { name: "修正案を出す" }).click();
+await fixPanel.getByText("修正案を作っています…").waitFor({ state: "detached", timeout: 90_000 });
+const fixText = await fixPanel.innerText();
+check("修正案か、確かめてほしい点が出る", /解消する指摘|確かめてほしい点/.test(fixText));
+await clinic.getByRole("button", { name: "この画面の指摘をコピー" }).click();
+const clinicMd = await page.evaluate(() => navigator.clipboard.readText());
+check("コピーでは医療広告の指摘が先に並ぶ", clinicMd.includes("[医療広告・") && clinicMd.indexOf("[医療広告・") < Math.max(clinicMd.indexOf("[high"), clinicMd.indexOf("[medium"), clinicMd.indexOf("[low")));
+await page.screenshot({ path: path.join(OUT, "05b_medical.png"), fullPage: true });
+await clinicFixed.getByRole("button", { name: /一覧から外す/ }).click();
+await clinic.getByRole("button", { name: /一覧から外す/ }).click();
+
+// 12. 無料枠を超えると案内が出る
 const limit = await page.evaluate(async () => Number((document.body.textContent.match(/今月の残り\s*(\d+)/) ?? [])[1]));
 await page.evaluate(() => {
   const m = new Date().toISOString().slice(0, 7);
@@ -162,7 +192,7 @@ await page.getByRole("button", { name: "点検する（1枚）" }).click();
 check("無料枠を超えると料金プランへの案内が出る", await page.getByRole("link", { name: "料金プランを見る" }).isVisible(), `超える前の残り${limit}枚`);
 await page.evaluate(() => localStorage.removeItem("shotreview.usage.v1"));
 
-// 12. ログインと料金プラン
+// 13. ログインと料金プラン
 await page.goto(`${BASE}/pricing`);
 await page.screenshot({ path: path.join(OUT, "06_pricing.png"), fullPage: true });
 check("料金プランが3つ出る", (await page.locator("main section").count()) === 3);
@@ -176,7 +206,7 @@ await page.waitForURL(BASE + "/");
 // Next.js 16 は直前のページを非表示のまま残すので、表示中の要素だけを見る（getByRole は非表示の要素を除く）
 check("ゲストとして使うとヘッダーに「ゲスト」と出る", await page.getByRole("link", { name: "ゲスト" }).isVisible());
 
-// 13. スマートフォン幅
+// 14. スマートフォン幅
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const mp = await mobile.newPage();
 await mp.goto(BASE);
