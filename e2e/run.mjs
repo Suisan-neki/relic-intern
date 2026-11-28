@@ -86,7 +86,8 @@ const reserve = page.locator("article", { hasText: "01_reserve_home.jpg" });
 check("AIの残り文言を指摘する（01）", (await reserve.getByText(/AI-0[23]/).count()) >= 2);
 await page.screenshot({ path: path.join(OUT, "03_results.png"), fullPage: true });
 
-// 5. 絞り込み
+// 5. 絞り込み（そのほかの文言の指摘の絞り込みは折りたたんであるので開く）
+await page.getByText("そのほかの文言の指摘を絞り込む").click();
 const before = await page.locator("article li").count();
 await page.getByRole("button", { name: "重要度 中" }).click();
 await page.getByRole("button", { name: "重要度 低" }).click();

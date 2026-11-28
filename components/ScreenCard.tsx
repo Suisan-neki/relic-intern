@@ -131,14 +131,12 @@ export function ScreenCard({
           )}
           {item.status === "done" && item.result && (
             <>
-              {item.result.screen_purpose && <p className="mb-3 text-sm text-slate-600">画面の目的: {item.result.screen_purpose}</p>}
               <MedicalAdFindings findings={medical} />
               {item.result.texts.length > 0 && <MedicalFixPanel state={item.fix ?? { status: "idle" }} onRun={onFix} disabled={disabled} />}
               <details className="mt-4 border-t border-slate-200 pt-3" data-testid="other-findings">
                 <summary className="cursor-pointer text-sm font-semibold text-slate-700">
                   そのほかの文言の指摘（{visible.length}件{hidden > 0 ? `、絞り込みで${hidden}件を非表示` : ""}）
                 </summary>
-                <p className="mt-1 text-xs text-slate-500">医療広告とは別に、AIとの開発で残りやすい言葉、分かりにくい文言、情報の配置を点検した結果です。</p>
                 {total === 0 ? (
                   <p className="mt-2 text-sm text-slate-700">点検ルールに当てはまる問題は見つかりませんでした。</p>
                 ) : (
