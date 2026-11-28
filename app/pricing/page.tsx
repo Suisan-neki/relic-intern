@@ -12,7 +12,7 @@ export default function PricingPage() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <h1 className="text-2xl font-bold text-slate-900">料金プラン</h1>
         <p className="mt-2 text-slate-600">点検した画面の枚数で選べます。医療機関の担当者や、医療機関のサイトを作る制作会社に向けたプランです。どのプランも、画像と点検結果はサーバーに保存しません。</p>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
           {PLANS.map((p) => (
             <section key={p.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
               <h2 className="text-lg font-semibold text-slate-900">{p.name}</h2>
@@ -29,10 +29,10 @@ export default function PricingPage() {
               <Link
                 href={p.id === "free" ? "/" : "/login"}
                 className={`mt-5 rounded-md px-4 py-2 text-center text-sm font-semibold ${
-                  p.id === "personal" ? "bg-blue-600 text-white hover:bg-blue-700" : "border border-slate-300 text-slate-800 hover:bg-slate-50"
+                  p.id === "paid" ? "bg-blue-600 text-white hover:bg-blue-700" : "border border-slate-300 text-slate-800 hover:bg-slate-50"
                 }`}
               >
-                {p.id === "free" ? "無料で点検する" : `${p.name}プランを申し込む`}
+                {p.id === "free" ? "無料で点検する" : "有料プランを申し込む"}
               </Link>
             </section>
           ))}
