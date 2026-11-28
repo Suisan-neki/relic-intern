@@ -11,7 +11,7 @@ export const PLANS = [
     price: "0円",
     unit: "",
     screens: `月${FREE_LIMIT}枚まで`,
-    features: ["医療広告ガイドラインの点検", "ガイドラインに沿った修正案", "修正指示のコピー"],
+    features: ["医療広告ガイドラインの点検", "医療広告とAIっぽい言い回しを同時に直す修正案", "修正指示のコピー"],
   },
   {
     id: "personal",

@@ -167,12 +167,12 @@ check(
   ["絶対的な安全性・成功の表現", "最上級・一番であることの表現", "患者の体験談・感想", "自由診療の説明に必要な事項の不足"].every((t) => medicalText.includes(t)),
 );
 check("修正後の画面には医療広告の指摘が出ない", await clinicFixed.getByText("ガイドラインのルールに当てはまる表現は見つかりませんでした。").isVisible());
-check("言い換えで直せる指摘がない画面には修正案の欄を出さない", (await clinicFixed.locator('section[aria-label="ガイドラインに沿った修正案"]').count()) === 0);
-const fixPanel = clinic.locator('section[aria-label="ガイドラインに沿った修正案"]');
+const fixPanel = clinic.locator('section[aria-label="修正案"]');
 await fixPanel.getByRole("button", { name: "修正案を出す" }).click();
 await fixPanel.getByText("修正案を作っています…").waitFor({ state: "detached", timeout: 90_000 });
 const fixText = await fixPanel.innerText();
-check("修正案か、確かめてほしい点が出る", /解消する指摘|確かめてほしい点/.test(fixText));
+check("修正案か、確かめてほしい点が出る", /医療広告:|確かめてほしい点/.test(fixText));
+check("AIっぽい言い回しも同時に直す", fixText.includes("AIっぽい言い回し:"));
 await clinic.getByRole("button", { name: "この画面の指摘をコピー" }).click();
 const clinicMd = await page.evaluate(() => navigator.clipboard.readText());
 check("コピーでは医療広告の指摘が先に並ぶ", clinicMd.includes("[医療広告・") && clinicMd.indexOf("[医療広告・") < Math.max(clinicMd.indexOf("[high"), clinicMd.indexOf("[medium"), clinicMd.indexOf("[low")));

@@ -11,7 +11,6 @@ import { ClientError, postCross, postFix, postReview } from "@/lib/api";
 import { copyText, toMarkdown } from "@/lib/copy";
 import { ACCEPT_TYPES, ImageError, type PreparedImage, prepareImage } from "@/lib/image";
 import { checkTexts } from "@/lib/medicalAd/check";
-import { fixTargets } from "@/lib/medicalAd/fix";
 import { medicalAdRulePack } from "@/lib/medicalAd/rules";
 import type { MedicalFinding } from "@/lib/medicalAd/types";
 import { rulesProblem } from "@/lib/review/limits";
@@ -213,10 +212,8 @@ export function ReviewApp() {
   );
   // 医療広告の判定はAIを使わないルール照合なので、書き起こしがあればブラウザでその場で判定する
   const medicalById = useMemo(() => {
-    const m = new Map<string, { findings: MedicalFinding[]; fixable: boolean }>();
-    doneItems.forEach((x) =>
-      m.set(x.id, { findings: checkTexts(x.result!.texts, medicalAdRulePack), fixable: fixTargets(x.result!.texts).length > 0 }),
-    );
+    const m = new Map<string, { findings: MedicalFinding[] }>();
+    doneItems.forEach((x) => m.set(x.id, { findings: checkTexts(x.result!.texts, medicalAdRulePack) }));
     return m;
   }, [doneItems]);
   const medicalOf = (id: string) => medicalById.get(id)?.findings ?? [];
@@ -384,7 +381,6 @@ export function ReviewApp() {
             item={item}
             visible={item.result ? visibleOf(item.result.findings) : []}
             medical={medicalOf(item.id)}
-            fixable={medicalById.get(item.id)?.fixable ?? false}
             disabled={running}
             onRetry={() => run([item.id])}
             onFix={() => fixOne(item.id)}

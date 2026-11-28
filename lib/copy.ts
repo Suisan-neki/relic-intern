@@ -46,7 +46,11 @@ export function toMarkdown(
       [
         `## 画面: ${s.name}`,
         ...medical.flatMap(medicalLines),
-        ...fixes.flatMap((f) => [`- [医療広告・修正案] 「${f.original}」`, `  - 修正案: 「${f.rewritten}」`, `  - 理由: ${f.reason}`]),
+        ...fixes.flatMap((f) => [
+          `- [修正案${f.resolved.length ? "・医療広告" : ""}${f.aiStyle ? "・AIっぽい言い回し" : ""}] 「${f.original}」`,
+          `  - 修正案: 「${f.rewritten}」`,
+          `  - 理由: ${f.reason}`,
+        ]),
         ...needsInfo.flatMap((n) => [`- [医療広告・要確認] 「${n.original}」`, `  - 確かめること: ${n.question}`]),
         ...s.findings.flatMap(findingLines),
       ].join("\n"),
