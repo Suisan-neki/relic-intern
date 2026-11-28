@@ -2,7 +2,7 @@
 export const SITE_NAME = "ShotReview";
 export const SITE_TAGLINE = "医療機関の画面を、医療広告ガイドラインで点検";
 
-export const FREE_LIMIT = Number(process.env.NEXT_PUBLIC_FREE_LIMIT ?? 5) || 5;
+export const FREE_LIMIT = Number(process.env.NEXT_PUBLIC_FREE_LIMIT ?? 20) || 20;
 
 export const PLANS = [
   {
