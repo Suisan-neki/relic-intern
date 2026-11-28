@@ -9,6 +9,7 @@ import { SEVERITY_TEXT } from "@/components/Badges";
 import { ClientError, postCross, postReview } from "@/lib/api";
 import { copyText, toMarkdown } from "@/lib/copy";
 import { ACCEPT_TYPES, ImageError, type PreparedImage, prepareImage } from "@/lib/image";
+import { rulesProblem } from "@/lib/review/limits";
 import { CATEGORIES, type CategoryId, categoryOf } from "@/lib/review/rules";
 import type { Finding, ProjectRules, Severity } from "@/lib/review/types";
 import { FREE_LIMIT } from "@/lib/site";
@@ -55,6 +56,7 @@ export function ReviewApp() {
   const files = useRef(new Map<string, File>());
   const prepared = useRef(new Map<string, PreparedImage>());
   const inputRef = useRef<HTMLInputElement>(null);
+  const crossGen = useRef(0);
 
   const updateItems = useCallback((fn: (prev: ScreenItem[]) => ScreenItem[]) => {
     itemsRef.current = fn(itemsRef.current);
@@ -98,6 +100,7 @@ export function ReviewApp() {
       return { id, name, previewUrl: URL.createObjectURL(file), status: "queued" as const };
     });
     updateItems((prev) => [...prev, ...added]);
+    crossGen.current++;
     setCross({ status: "idle" });
   };
 
@@ -107,6 +110,7 @@ export function ReviewApp() {
     files.current.delete(id);
     prepared.current.delete(id);
     updateItems((prev) => prev.filter((x) => x.id !== id));
+    crossGen.current++;
     setCross({ status: "idle" });
   };
 
@@ -131,6 +135,8 @@ export function ReviewApp() {
   };
 
   const runCross = async () => {
+    // 画面の組が変わったら番号が進む。照合中に変わった場合、届いた結果は古い組のものなので捨てる
+    const gen = ++crossGen.current;
     const done = itemsRef.current.filter((x) => x.status === "done" && x.result && x.result.texts.length);
     if (done.length < 2) {
       setCross({ status: "idle" });
@@ -139,14 +145,21 @@ export function ReviewApp() {
     setCross({ status: "running" });
     try {
       const res = await postCross(done.map((x) => ({ name: x.name, texts: x.result!.texts })));
+      if (gen !== crossGen.current) return;
       setCross({ status: "done", findings: res.cross_findings });
     } catch (e) {
+      if (gen !== crossGen.current) return;
       setCross({ status: "error", message: e instanceof ClientError ? e.message : "表記ゆれの点検に失敗しました。" });
     }
   };
 
   const run = async (ids: string[]) => {
     if (!ids.length || running) return;
+    const problem = rulesProblem(active);
+    if (problem) {
+      setNotice({ kind: "warn", text: `${problem}プロジェクトのルールを直してから点検してください。` });
+      return;
+    }
     const remaining = FREE_LIMIT - usedThisMonth(usage);
     if (ids.length > remaining) {
       setNotice({
@@ -162,8 +175,9 @@ export function ReviewApp() {
     const rules = rulesForRequest();
     updateItems((prev) => prev.map((x) => (ids.includes(x.id) ? { ...x, status: "queued", result: undefined, error: undefined } : x)));
     await pool(ids, CONCURRENCY, (id) => reviewOne(id, rules));
-    setRunning(false);
+    // 画面横断の照合が終わるまで、画面の追加・削除と再点検を止めておく
     await runCross();
+    setRunning(false);
   };
 
   const pending = items.filter((x) => x.status === "queued" || x.status === "error");
@@ -254,7 +268,7 @@ export function ReviewApp() {
             e.target.value = "";
           }}
         />
-        {running && <p className="mt-3 text-sm text-slate-600" role="status">1枚あたり10〜25秒かかります。3枚ずつ同時に点検しています。</p>}
+        {running && cross.status !== "running" && <p className="mt-3 text-sm text-slate-600" role="status">1枚あたり10〜25秒かかります。3枚ずつ同時に点検しています。</p>}
         {notice && (
           <p className={`mt-3 text-sm ${notice.kind === "warn" ? "text-amber-800" : "text-slate-600"}`} role="alert">
             {notice.text}

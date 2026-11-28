@@ -1,5 +1,6 @@
 import { RULE_BY_ID } from "./rules";
 import { Errors } from "./errors";
+import { RULE_LIMITS, RULE_LIMIT_MESSAGES } from "./limits";
 import type { CrossReview, Finding, ProjectRules, ScreenReview } from "./types";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -54,10 +55,21 @@ export function parseCrossReview(raw: unknown): CrossReview {
   return v as CrossReview;
 }
 
-const strList = (v: unknown, max: number, maxLen: number) =>
-  Array.isArray(v) ? v.filter(isStr).map((s) => s.trim().slice(0, maxLen)).filter(Boolean).slice(0, max) : [];
+/** 空でない文字列だけを取り出す。上限を超えたら切り詰めずに、案内つきのエラーにする */
+function strList(v: unknown, max: number, maxLen: number, countMsg: string, lenMsg: string): string[] {
+  const list = Array.isArray(v) ? v.filter(isStr).map((s) => s.trim()).filter(Boolean) : [];
+  if (list.length > max) throw Errors.badRequest(countMsg);
+  if (list.some((s) => s.length > maxLen)) throw Errors.badRequest(lenMsg);
+  return list;
+}
 
-/** ブラウザから届いたプロジェクトのルールを、決まった形と上限に整える */
+function limitedStr(v: unknown, maxLen: number, msg: string): string {
+  const s = isStr(v) ? v.trim() : "";
+  if (s.length > maxLen) throw Errors.badRequest(msg);
+  return s;
+}
+
+/** ブラウザから届いたプロジェクトのルールを決まった形に整える。上限は入力画面と同じ値で確かめる */
 export function parseProjectRules(raw: FormDataEntryValue | null): ProjectRules | null {
   if (raw === null || raw === "") return null;
   if (!isStr(raw) || raw.length > 20_000) throw Errors.badRequest();
@@ -68,18 +80,28 @@ export function parseProjectRules(raw: FormDataEntryValue | null): ProjectRules 
     throw Errors.badRequest();
   }
   if (!isObj(v)) throw Errors.badRequest();
+  const L = RULE_LIMITS;
+  const M = RULE_LIMIT_MESSAGES;
+  const banned = (Array.isArray(v.banned_terms) ? v.banned_terms : [])
+    .filter(isObj)
+    .map((t) => ({
+      term: limitedStr(t.term, L.termLen, M.termLen),
+      reason: isStr(t.reason) && t.reason.trim() ? limitedStr(t.reason, L.reasonLen, M.reasonLen) : undefined,
+    }))
+    .filter((t) => t.term);
+  if (banned.length > L.bannedCount) throw Errors.badRequest(M.bannedCount);
+  const preferred = (Array.isArray(v.preferred_terms) ? v.preferred_terms : [])
+    .filter(isObj)
+    .map((t) => ({
+      use: limitedStr(t.use, L.termLen, M.termLen),
+      avoid: strList(t.avoid, L.avoidCount, L.termLen, M.avoidCount, M.termLen),
+    }))
+    .filter((t) => t.use && t.avoid.length);
+  if (preferred.length > L.preferredCount) throw Errors.badRequest(M.preferredCount);
   return {
-    name: isStr(v.name) ? v.name.slice(0, 100) : "",
-    banned_terms: (Array.isArray(v.banned_terms) ? v.banned_terms : [])
-      .filter(isObj)
-      .slice(0, 100)
-      .map((t) => ({ term: isStr(t.term) ? t.term.trim().slice(0, 50) : "", reason: isStr(t.reason) ? t.reason.slice(0, 200) : undefined }))
-      .filter((t) => t.term),
-    preferred_terms: (Array.isArray(v.preferred_terms) ? v.preferred_terms : [])
-      .filter(isObj)
-      .slice(0, 100)
-      .map((t) => ({ use: isStr(t.use) ? t.use.trim().slice(0, 50) : "", avoid: strList(t.avoid, 10, 50) }))
-      .filter((t) => t.use && t.avoid.length),
-    notes: strList(v.notes, 30, 300),
+    name: limitedStr(v.name, L.nameLen, M.nameLen),
+    banned_terms: banned,
+    preferred_terms: preferred,
+    notes: strList(v.notes, L.noteCount, L.noteLen, M.noteCount, M.noteLen),
   };
 }

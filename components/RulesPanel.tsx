@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { DEFAULT_PROJECTS, PROJECTS_KEY, type Project, type ProjectsState, newProject, useStoredJSON } from "@/lib/storage";
+import { RULE_LIMITS as L, RULE_LIMIT_MESSAGES as M, notesProblem } from "@/lib/review/limits";
 
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400";
+const alertText = "mt-1 text-xs text-red-700";
 const smallBtn = "rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-40";
 
 /** 選択中のプロジェクトを返す。編集はその場で localStorage に保存する */
@@ -20,11 +22,21 @@ export function RulesPanel() {
   const [reason, setReason] = useState("");
   const [use, setUse] = useState("");
   const [avoid, setAvoid] = useState("");
+  const avoidList = avoid.split(/[、,，\s]+/).map((s) => s.trim()).filter(Boolean);
+  const avoidProblem =
+    avoidList.length > L.avoidCount ? M.avoidCount : avoidList.some((a) => a.length > L.termLen) ? M.termLen : null;
+  const bannedFull = active.banned_terms.length >= L.bannedCount;
+  const preferredFull = active.preferred_terms.length >= L.preferredCount;
+  const notesMsg = notesProblem(active.notes);
   const ruleCount = active.banned_terms.length + active.preferred_terms.length + active.notes.filter((n) => n.trim()).length;
 
   const addProject = () => {
     const name = window.prompt("プロジェクト名", `プロジェクト${state.projects.length + 1}`);
     if (!name?.trim()) return;
+    if (name.trim().length > L.nameLen) {
+      window.alert(M.nameLen);
+      return;
+    }
     const p = newProject(name.trim());
     setState({ activeId: p.id, projects: [...state.projects, p] });
   };
@@ -35,15 +47,14 @@ export function RulesPanel() {
     setState({ activeId: rest[0].id, projects: rest });
   };
   const addBanned = () => {
-    if (!term.trim()) return;
+    if (!term.trim() || bannedFull) return;
     update({ ...active, banned_terms: [...active.banned_terms, { term: term.trim(), ...(reason.trim() ? { reason: reason.trim() } : {}) }] });
     setTerm("");
     setReason("");
   };
   const addPreferred = () => {
-    const list = avoid.split(/[、,，\s]+/).map((s) => s.trim()).filter(Boolean);
-    if (!use.trim() || !list.length) return;
-    update({ ...active, preferred_terms: [...active.preferred_terms, { use: use.trim(), avoid: list }] });
+    if (!use.trim() || !avoidList.length || avoidProblem || preferredFull) return;
+    update({ ...active, preferred_terms: [...active.preferred_terms, { use: use.trim(), avoid: avoidList }] });
     setUse("");
     setAvoid("");
   };
@@ -112,12 +123,13 @@ export function RulesPanel() {
               addBanned();
             }}
           >
-            <input className={input} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="言葉（例: ユーザー）" aria-label="使わない言葉" />
-            <input className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="理由（省略できます）" aria-label="理由" />
-            <button type="submit" className={smallBtn} disabled={!term.trim()}>
+            <input className={input} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="言葉（例: ユーザー）" aria-label="使わない言葉" maxLength={L.termLen} />
+            <input className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="理由（省略できます）" aria-label="理由" maxLength={L.reasonLen} />
+            <button type="submit" className={smallBtn} disabled={!term.trim() || bannedFull}>
               追加
             </button>
           </form>
+          {bannedFull && <p className={alertText}>{M.bannedCount}</p>}
         </section>
 
         <section>
@@ -147,12 +159,17 @@ export function RulesPanel() {
               addPreferred();
             }}
           >
-            <input className={input} value={use} onChange={(e) => setUse(e.target.value)} placeholder="統一先（例: ログアウト）" aria-label="統一先の言葉" />
+            <input className={input} value={use} onChange={(e) => setUse(e.target.value)} placeholder="統一先（例: ログアウト）" aria-label="統一先の言葉" maxLength={L.termLen} />
             <input className={input} value={avoid} onChange={(e) => setAvoid(e.target.value)} placeholder="避ける言葉（例: サインアウト、ログオフ）" aria-label="避ける言葉" />
-            <button type="submit" className={smallBtn} disabled={!use.trim() || !avoid.trim()}>
+            <button type="submit" className={smallBtn} disabled={!use.trim() || !avoidList.length || !!avoidProblem || preferredFull}>
               追加
             </button>
           </form>
+          {(avoidProblem || preferredFull) && (
+            <p className={alertText} role="alert">
+              {avoidProblem ?? M.preferredCount}
+            </p>
+          )}
         </section>
 
         <section>
@@ -164,7 +181,13 @@ export function RulesPanel() {
             onChange={(e) => update({ ...active, notes: e.target.value.split("\n") })}
             placeholder="例: ボタンは「〜する」の形で書く"
             aria-label="そのほかのルール"
+            aria-invalid={!!notesMsg}
           />
+          {notesMsg && (
+            <p className={alertText} role="alert">
+              {notesMsg}直すまで点検を始められません。
+            </p>
+          )}
         </section>
       </div>
     </details>

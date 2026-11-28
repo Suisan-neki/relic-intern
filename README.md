@@ -15,7 +15,7 @@ npm run dev -- -p 3100
 ```bash
 npm run lint
 npm run build
-BASE_URL=http://localhost:3100 node e2e/run.mjs   # ブラウザでの操作検証（Playwright が必要）
+BASE_URL=http://localhost:3100 node e2e/run.mjs   # ブラウザでの操作検証（Playwright が必要。サーバーは NEXT_PUBLIC_FREE_LIMIT=20 を付けて起動する）
 ```
 
 精度の評価は `eval/` の Python スクリプトで行います（`docs/設計書.md` の13章）。

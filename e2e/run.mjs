@@ -1,4 +1,6 @@
 // ブラウザで一通り操作して確かめるスクリプト。開発サーバーを起動してから実行する。
+// 無料枠の既定（月5枚）では途中で止まるので、枠を広げて起動する。値はビルド時に埋め込まれる。
+//   NEXT_PUBLIC_FREE_LIMIT=20 npm run dev -- -p 3100
 //   BASE_URL=http://localhost:3100 node e2e/run.mjs
 // 結果のスクリーンショットは e2e/out/ に保存する。
 import path from "node:path";
@@ -30,6 +32,14 @@ page.on("pageerror", (e) => check("ページでエラーが起きない", false,
 await page.goto(BASE);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
+// 手順4〜10で合わせて13枚を点検する。枠が足りないと手順4で1枚も送られず、待ち続けてしまうので先に確かめる
+const NEEDED = 13;
+const left = await page.evaluate(() => Number((document.body.textContent.match(/今月の残り\s*(\d+)/) ?? [])[1]));
+if (!(left >= NEEDED)) {
+  console.error(`無料枠の残りが${left}枚で、検証に必要な${NEEDED}枚に足りません。NEXT_PUBLIC_FREE_LIMIT=20 を付けてサーバーを起動し直してください。`);
+  await browser.close();
+  process.exit(1);
+}
 await page.screenshot({ path: path.join(OUT, "01_initial.png"), fullPage: true });
 check("初期表示で見出しが出る", await page.getByRole("heading", { level: 1 }).isVisible());
 check("画像を選ぶ前のボタンは「点検する」と表示して押せない", (await page.getByRole("button", { name: "点検する", exact: true }).isDisabled()));

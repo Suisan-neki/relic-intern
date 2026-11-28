@@ -27,23 +27,32 @@ function readRaw(key: string): string | null {
   }
 }
 
+// 保存できない環境（プライベートモード、容量不足など）では、このページを開いている間だけ有効な値をここに置く
+const memory = new Map<string, string>();
+
+/**
+ * いま有効な値を読む。書き込みに失敗した後は localStorage に古い値が残っているので、メモリの値を優先する。
+ * 書き込みが成功したらメモリの値は消すので、通常は localStorage の値を読む。
+ */
+function readCurrent(key: string): string | null {
+  return memory.has(key) ? memory.get(key)! : readRaw(key);
+}
+
 function writeRaw(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
+    memory.delete(key);
   } catch {
-    // 保存できない環境（プライベートモードなど）では、このページを開いている間だけ有効
     memory.set(key, value);
   }
   listeners.forEach((l) => l());
 }
 
-const memory = new Map<string, string>();
-
 /** localStorage の JSON を読み書きする。サーバー側の描画では fallback を返す */
 export function useStoredJSON<T>(key: string, fallback: T): [T, (value: T) => void] {
   const raw = useSyncExternalStore(
     subscribe,
-    () => readRaw(key) ?? memory.get(key) ?? null,
+    () => readCurrent(key),
     () => null,
   );
   const value = useMemo(() => {
@@ -84,7 +93,7 @@ export function usedThisMonth(u: Usage) {
 
 /** 並列の点検が同時に終わっても数え漏れないよう、毎回 localStorage の最新値に足す */
 export function addUsage(n: number) {
-  const raw = readRaw(USAGE_KEY) ?? memory.get(USAGE_KEY) ?? null;
+  const raw = readCurrent(USAGE_KEY);
   let u = DEFAULT_USAGE;
   try {
     if (raw) u = JSON.parse(raw) as Usage;
