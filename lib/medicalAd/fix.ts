@@ -4,6 +4,7 @@ import { checkTerms } from "../review/termCheck.ts";
 import type { ProjectRules } from "../review/types.ts";
 import { check, checkTexts } from "./check.ts";
 import { medicalAdRulePack as pack } from "./rules.ts";
+import { AI_STYLES } from "./fixPrompt.ts";
 import type { FixBlocked, FixNeedsInfo, FixResponse, FixSuggestion, FixTarget } from "./types.ts";
 
 const PATTERN_RULE_IDS = new Set(pack.rules.filter((r) => r.kind === "pattern").map((r) => r.id));
@@ -27,7 +28,8 @@ export function fixTargets(texts: string[]): FixTarget[] {
     .filter((t) => t.findings.length > 0);
 }
 
-type RawFix = { original: string; rewritten: string; needs_info: string; reason: string };
+type RawFix = { original: string; rewritten: string; needs_info: string; ai_style: string; reason: string };
+const AI_STYLE_SET = new Set<string>(AI_STYLES);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
@@ -46,7 +48,8 @@ export function parseFixes(raw: unknown): RawFix[] | null {
   const out: RawFix[] = [];
   for (const f of v.fixes) {
     if (!isObj(f) || !isStr(f.original) || !isStr(f.rewritten) || !isStr(f.needs_info) || !isStr(f.reason)) return null;
-    out.push({ original: f.original, rewritten: f.rewritten.trim(), needs_info: f.needs_info.trim(), reason: f.reason });
+    const style = isStr(f.ai_style) && AI_STYLE_SET.has(f.ai_style) ? f.ai_style : "none";
+    out.push({ original: f.original, rewritten: f.rewritten.trim(), needs_info: f.needs_info.trim(), ai_style: style, reason: f.reason });
   }
   return out;
 }
@@ -58,14 +61,15 @@ function countByRule(texts: string[]): Map<string, number> {
 }
 
 /**
- * AIの案を絞り込む。
- * - 対象の行をそのまま引用していない案、重複は捨てる
+ * AIの案を絞り込む。対象は、医療広告のルールに当たった行と、AIっぽい言い回しを直した行。
+ * - 画面の文言をそのまま引用していない案、重複、ルールに当たっておらずAIっぽさも直していない案は捨てる
  * - 言い換えた行に、まだ表現のルールの指摘が残る案は表示しない
  * - 画面全体でその行を差し替えたときに、どれかのルールの指摘が増える案は表示しない
  * - プロジェクトの「使わない言葉」「統一する表記」に、元の行より多く当たる案は表示しない
  */
 export function filterFixes(raw: RawFix[], texts: string[], targets: FixTarget[], projectRules: ProjectRules | null): FixResponse {
   const targetLines = new Map(targets.map((t) => [t.line, t]));
+  const inputs = new Set(texts);
   const seen = new Set<string>();
   const suggestions: FixSuggestion[] = [];
   const needsInfo: FixNeedsInfo[] = [];
@@ -74,11 +78,14 @@ export function filterFixes(raw: RawFix[], texts: string[], targets: FixTarget[]
 
   for (const f of raw) {
     const target = targetLines.get(f.original);
-    if (!target || seen.has(f.original)) continue;
+    const aiStyle = f.ai_style === "none" ? null : (f.ai_style as FixSuggestion["aiStyle"]);
+    if (!inputs.has(f.original) || seen.has(f.original)) continue;
+    if (!target && !aiStyle) continue;
     seen.add(f.original);
 
     if (!f.rewritten) {
-      if (f.needs_info) needsInfo.push({ original: f.original, question: f.needs_info });
+      // 確かめてほしい点は、医療広告のルールに当たった行だけ
+      if (target && f.needs_info) needsInfo.push({ original: f.original, question: f.needs_info });
       continue;
     }
     if (f.rewritten === f.original) continue;
@@ -102,7 +109,8 @@ export function filterFixes(raw: RawFix[], texts: string[], targets: FixTarget[]
     suggestions.push({
       original: f.original,
       rewritten: f.rewritten,
-      resolved: [...new Set(target.findings.map((x) => x.title))],
+      resolved: target ? [...new Set(target.findings.map((x) => x.title))] : [],
+      aiStyle,
       reason: f.reason,
     });
   }

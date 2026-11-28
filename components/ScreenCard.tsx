@@ -59,7 +59,6 @@ export function ScreenCard({
   item,
   visible,
   medical,
-  fixable,
   onRetry,
   onFix,
   onRemove,
@@ -70,8 +69,6 @@ export function ScreenCard({
   visible: Finding[];
   /** 医療広告ガイドラインの指摘（点検が終わった画面だけ） */
   medical: MedicalFinding[];
-  /** 言い換えで直せる表現の指摘があるか */
-  fixable: boolean;
   onRetry: () => void;
   onFix: () => void;
   onRemove: () => void;
@@ -136,7 +133,7 @@ export function ScreenCard({
             <>
               {item.result.screen_purpose && <p className="mb-3 text-sm text-slate-600">画面の目的: {item.result.screen_purpose}</p>}
               <MedicalAdFindings findings={medical} />
-              {fixable && <MedicalFixPanel state={item.fix ?? { status: "idle" }} onRun={onFix} disabled={disabled} />}
+              {item.result.texts.length > 0 && <MedicalFixPanel state={item.fix ?? { status: "idle" }} onRun={onFix} disabled={disabled} />}
               <details className="mt-4 border-t border-slate-200 pt-3" data-testid="other-findings">
                 <summary className="cursor-pointer text-sm font-semibold text-slate-700">
                   そのほかの文言の指摘（{visible.length}件{hidden > 0 ? `、絞り込みで${hidden}件を非表示` : ""}）

@@ -72,8 +72,10 @@ export interface FixSuggestion {
   /** 書き起こし（texts）の1要素をそのまま */
   original: string;
   rewritten: string;
-  /** この案で当たらなくなったルールの名前 */
+  /** この案で当たらなくなった医療広告のルールの名前。AIっぽい言い回しだけを直した案では空 */
   resolved: string[];
+  /** AIっぽい言い回しを直した場合の種類 */
+  aiStyle: "metaphor" | "exaggeration" | "vague" | "filler" | "stiff" | null;
   reason: string;
 }
 
