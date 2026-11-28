@@ -326,26 +326,16 @@ export function ReviewApp() {
       {doneItems.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white p-4" aria-label="結果の概要">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-slate-800">
-                <strong>{doneItems.length}</strong>画面で、医療広告ガイドラインの
-                <span className="ml-2">
-                  {MEDICAL_SEVERITY_TEXT.high} <strong className="text-lg text-red-700">{medicalCounts.high}</strong>件
-                </span>
-                <span className="ml-2">
-                  {MEDICAL_SEVERITY_TEXT.review} <strong className="text-lg text-amber-800">{medicalCounts.review}</strong>件
-                </span>
-                {failedCount > 0 && <span className="ml-3 text-sm font-medium text-red-700">点検できなかった画面 {failedCount}枚</span>}
-              </p>
-              <p className="mt-1 text-sm text-slate-600">
-                そのほかの文言の指摘
-                {SEVERITIES.map((s) => (
-                  <span key={s} className="ml-2">
-                    {SEVERITY_TEXT[s]} {counts[s]}件
-                  </span>
-                ))}
-              </p>
-            </div>
+            <p className="text-slate-800">
+              <strong>{doneItems.length}</strong>画面で、医療広告の
+              <span className="ml-2">
+                {MEDICAL_SEVERITY_TEXT.high} <strong className="text-lg text-red-700">{medicalCounts.high}</strong>件
+              </span>
+              <span className="ml-2">
+                {MEDICAL_SEVERITY_TEXT.review} <strong className="text-lg text-amber-800">{medicalCounts.review}</strong>件
+              </span>
+              {failedCount > 0 && <span className="ml-3 text-sm font-medium text-red-700">点検できなかった画面 {failedCount}枚</span>}
+            </p>
             <div className="flex gap-2">
               <button type="button" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700" onClick={copyAll}>
                 {filtered ? "絞り込んだ指摘をコピー" : "指摘をすべてコピー"}
@@ -355,8 +345,11 @@ export function ReviewApp() {
               </button>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="そのほかの文言の指摘の絞り込み">
-            <span className="text-sm text-slate-500">そのほかの文言の指摘を絞り込む:</span>
+          <details className="mt-2 text-sm">
+            <summary className="cursor-pointer text-slate-500">
+              そのほかの文言の指摘を絞り込む（{SEVERITIES.map((sv) => `${SEVERITY_TEXT[sv]} ${counts[sv]}件`).join("・")}）
+            </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="そのほかの文言の指摘の絞り込み">
             {SEVERITIES.map((s) => (
               <button key={s} type="button" aria-pressed={sevFilter[s]} className={chip(sevFilter[s])} onClick={() => setSevFilter({ ...sevFilter, [s]: !sevFilter[s] })}>
                 {SEVERITY_TEXT[s]}
@@ -369,10 +362,9 @@ export function ReviewApp() {
               </button>
             ))}
           </div>
+          </details>
         </section>
       )}
-
-      <CrossPanel state={cross} onRetry={runCross} />
 
       <div className="space-y-4">
         {items.map((item) => (
@@ -394,6 +386,8 @@ export function ReviewApp() {
           />
         ))}
       </div>
+
+      <CrossPanel state={cross} onRetry={runCross} />
 
       {toast && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 rounded-md bg-slate-900 px-4 py-2 text-sm text-white shadow-lg" role="status">

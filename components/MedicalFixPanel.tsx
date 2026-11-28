@@ -26,7 +26,7 @@ export function MedicalFixPanel({ state, onRun, disabled }: { state: FixState; o
       </div>
       {state.status === "idle" && (
         <p className="mt-1 text-sm text-slate-600">
-          「絶対安全」「地域No.1」のようなガイドラインに当たる表現と、「寄り添う」「シームレスな体験」のようなAIっぽい言い回しを、1つの案でまとめて直します。案はもう一度ガイドラインのルールで確かめ、指摘が残る案は出しません。費用やリスクの書き漏れは、事実を書き足す必要があるため案を出しません。
+          ガイドラインに当たる表現とAIっぽい言い回しを、1つの案でまとめて直します。案はルールでもう一度確かめてから出します。
         </p>
       )}
       {state.status === "running" && (
