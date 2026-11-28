@@ -24,7 +24,7 @@ export function SiteHeader() {
           </Link>
           {session ? (
             <Link href="/login" className="text-slate-700 hover:text-blue-700">
-              {session.phone.replace(/\d(?=\d{4})/g, "•")}
+              ゲスト
             </Link>
           ) : (
             <Link href="/login" className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-700">

@@ -3,7 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- ブラウザ内の object URL を表示するため next/image は使わない */
 import { RULE_BY_ID } from "@/lib/review/rules";
 import type { Finding, ScreenReviewResponse } from "@/lib/review/types";
+import type { MedicalFinding } from "@/lib/medicalAd/types";
 import { SeverityBadge, Tag } from "./Badges";
+import { MedicalAdFindings } from "./MedicalAdFindings";
 
 export type ItemStatus = "queued" | "running" | "done" | "error";
 
@@ -53,6 +55,7 @@ function FindingItem({ f }: { f: Finding }) {
 export function ScreenCard({
   item,
   visible,
+  medical,
   onRetry,
   onRemove,
   onCopy,
@@ -60,6 +63,8 @@ export function ScreenCard({
 }: {
   item: ScreenItem;
   visible: Finding[];
+  /** 医療広告ガイドラインの指摘。チェックしない設定のときは null */
+  medical: MedicalFinding[] | null;
   onRetry: () => void;
   onRemove: () => void;
   onCopy: () => void;
@@ -67,6 +72,7 @@ export function ScreenCard({
 }) {
   const total = item.result?.findings.length ?? 0;
   const hidden = total - visible.length;
+  const medicalCount = medical?.length ?? 0;
   return (
     <article className="rounded-xl border border-slate-200 bg-white" aria-busy={item.status === "running"}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
@@ -75,7 +81,7 @@ export function ScreenCard({
         </h3>
         <div className="flex items-center gap-2 text-sm">
           <span className={item.status === "error" ? "text-red-700" : "text-slate-500"}>{STATUS_TEXT[item.status]}</span>
-          {item.status === "done" && total > 0 && (
+          {item.status === "done" && total + medicalCount > 0 && (
             <button type="button" className="rounded-md border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50" onClick={onCopy}>
               この画面の指摘をコピー
             </button>
@@ -132,6 +138,7 @@ export function ScreenCard({
                   {hidden > 0 && <p className="mt-2 text-xs text-slate-500">絞り込みで{hidden}件を非表示にしています。</p>}
                 </>
               )}
+              {medical && <MedicalAdFindings findings={medical} />}
             </>
           )}
         </div>

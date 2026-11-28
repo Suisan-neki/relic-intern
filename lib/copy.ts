@@ -1,3 +1,4 @@
+import type { MedicalFinding } from "./medicalAd/types";
 import type { CrossFinding, Finding } from "./review/types";
 
 const SEVERITY_LABEL = { high: "high", medium: "medium", low: "low" } as const;
@@ -11,8 +12,20 @@ function findingLines(f: Finding): string[] {
   return lines;
 }
 
+const MEDICAL_LABEL = { high: "医療広告・違反の可能性が高い", review: "医療広告・確認が必要" } as const;
+
+function medicalLines(f: MedicalFinding): string[] {
+  const lines = [`- [${MEDICAL_LABEL[f.severity]}] 「${f.matched}」（${f.category}: ${f.title}）`];
+  if (f.missing) lines.push(`  - 不足: ${f.missing.join("、")}`);
+  lines.push(`  - 問題: ${f.message}`, `  - 直し方: ${f.suggestion}`, `  - 根拠: ${f.reference}`);
+  return lines;
+}
+
 /** AI エージェントにそのまま貼れる修正指示（設計書 8章） */
-export function toMarkdown(screens: { name: string; findings: Finding[] }[], cross: CrossFinding[] = []): string {
+export function toMarkdown(
+  screens: { name: string; findings: Finding[]; medical?: MedicalFinding[] }[],
+  cross: CrossFinding[] = [],
+): string {
   const parts = ["以下の画面の文言を修正してください。"];
   if (cross.length) {
     parts.push(
@@ -24,8 +37,9 @@ export function toMarkdown(screens: { name: string; findings: Finding[] }[], cro
     );
   }
   for (const s of screens) {
-    if (!s.findings.length) continue;
-    parts.push([`## 画面: ${s.name}`, ...s.findings.flatMap(findingLines)].join("\n"));
+    const medical = s.medical ?? [];
+    if (!s.findings.length && !medical.length) continue;
+    parts.push([`## 画面: ${s.name}`, ...s.findings.flatMap(findingLines), ...medical.flatMap(medicalLines)].join("\n"));
   }
   return parts.join("\n\n") + "\n";
 }

@@ -7,6 +7,8 @@ import type { ProjectRules } from "./review/types";
 export const PROJECTS_KEY = "shotreview.projects.v1";
 export const USAGE_KEY = "shotreview.usage.v1";
 export const SESSION_KEY = "shotreview.session.v1";
+/** 医療広告ガイドラインでも点検するか（true / false） */
+export const MEDICAL_AD_KEY = "shotreview.medicalAd.v1";
 
 const listeners = new Set<() => void>();
 
@@ -103,4 +105,8 @@ export function addUsage(n: number) {
   writeRaw(USAGE_KEY, JSON.stringify({ month: thisMonth(), count: usedThisMonth(u) + n }));
 }
 
-export type Session = { phone: string } | null;
+/**
+ * ゲストとして使っているか。Google と GitHub のログインは準備中。
+ * 以前の電話番号認証の画面で保存した値（{ phone }）も、ゲストとして扱う。
+ */
+export type Session = { mode: "guest" } | { phone: string } | null;

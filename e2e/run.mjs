@@ -167,16 +167,14 @@ await page.goto(`${BASE}/pricing`);
 await page.screenshot({ path: path.join(OUT, "06_pricing.png"), fullPage: true });
 check("料金プランが3つ出る", (await page.locator("main section").count()) === 3);
 await page.goto(`${BASE}/login`);
-await page.getByLabel("電話番号").fill("0901234");
-await page.getByRole("button", { name: "確認コードの入力へ進む" }).click();
-check("電話番号の形式を確かめる", await page.getByText("10桁か11桁").isVisible());
-await page.getByLabel("電話番号").fill("09012345678");
-await page.getByRole("button", { name: "確認コードの入力へ進む" }).click();
-await page.getByLabel(/6桁の確認コード/).fill("123456");
-await page.getByRole("button", { name: "ログインする" }).click();
+check(
+  "Google と GitHub のログインは準備中で押せない",
+  (await page.getByRole("button", { name: /Googleでログイン/ }).isDisabled()) && (await page.getByRole("button", { name: /GitHubでログイン/ }).isDisabled()),
+);
+await page.getByRole("button", { name: "ゲストとして使う" }).click();
 await page.waitForURL(BASE + "/");
 // Next.js 16 は直前のページを非表示のまま残すので、表示中の要素だけを見る（getByRole は非表示の要素を除く）
-check("ログイン後に電話番号の下4桁だけを表示する", await page.getByRole("link", { name: "•••••••5678" }).isVisible());
+check("ゲストとして使うとヘッダーに「ゲスト」と出る", await page.getByRole("link", { name: "ゲスト" }).isVisible());
 
 // 13. スマートフォン幅
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
