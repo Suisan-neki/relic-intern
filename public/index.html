@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>医療広告チェック</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #fff; --text: #1d2330; --muted: #5d6676; --border: #d9dde4;
+    --accent: #1f6feb; --high: #c62828; --high-bg: #fdecea; --review: #9a6700; --review-bg: #fff4d6;
+    --ok: #1a7f37; --mark: #ffe08a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --surface: #1b2029; --text: #e6e9ef; --muted: #9aa3b2; --border: #2e3542;
+      --accent: #58a6ff; --high: #ff8a80; --high-bg: #3a1d1d; --review: #f2cc60; --review-bg: #352c12;
+      --ok: #56d364; --mark: #6b5513;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 12px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type=text], textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+  textarea { min-height: 120px; resize: vertical; }
+  button { font: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .screen-head { display: flex; gap: 8px; margin-bottom: 8px; }
+  .screen-head input { flex: 1; }
+  .thumb { max-width: 100%; max-height: 220px; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 0 10px; white-space: nowrap; }
+  .badge.high { color: var(--high); background: var(--high-bg); }
+  .badge.review { color: var(--review); background: var(--review-bg); }
+  .finding { border-left: 4px solid var(--border); padding: 8px 12px; margin: 10px 0; }
+  .finding.high { border-color: var(--high); }
+  .finding.review { border-color: var(--review); }
+  .finding h4 { margin: 4px 0; font-size: 1rem; }
+  .ctx { background: var(--bg); border-radius: 6px; padding: 6px 10px; margin: 6px 0; word-break: break-all; }
+  mark { background: var(--mark); color: inherit; padding: 0 2px; border-radius: 3px; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .error { color: var(--high); }
+  details summary { cursor: pointer; color: var(--muted); }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 8px 0 0; font: inherit; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>医療広告チェック（デモ）</h1>
+  <p class="lead">公開前の画面の文言を、医療広告ガイドラインで問題になりやすい表現のルールでチェックします。判定はルールだけで行うため、同じ文言なら毎回同じ結果になります。</p>
+
+  <div class="row" style="margin-bottom:12px">
+    <button id="add-text">テキストの画面を追加</button>
+    <label><button id="add-image-btn" type="button">スクリーンショットを追加</button>
+      <input id="add-image" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+    <button id="load-samples">サンプルを読み込む</button>
+    <button id="clear">すべて消す</button>
+  </div>
+  <div id="screens"></div>
+  <div class="row"><button id="run" class="primary">チェックする</button><span id="status" class="muted"></span></div>
+
+  <section id="results" hidden>
+    <h2>結果の一覧</h2>
+    <div class="card"><table id="summary"></table></div>
+    <div id="details"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</main>
+
+<script>
+  const MAX_SCREENS = 10;
+  const screens = []; // { id, name, text?, image? }
+  let nextId = 1;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const SEVERITY = { high: "違反の可能性が高い", review: "確認が必要" };
+
+  function addScreen(s) {
+    if (screens.length >= MAX_SCREENS) { alert(`一度にチェックできるのは${MAX_SCREENS}画面までです。`); return; }
+    screens.push({ id: nextId++, ...s });
+    render();
+  }
+
+  function render() {
+    $("screens").innerHTML = screens.map((s, i) => `
+      <div class="card" data-id="${s.id}">
+        <div class="screen-head">
+          <input type="text" class="name" value="${esc(s.name)}" aria-label="画面${i + 1}の名前">
+          <button class="remove">削除</button>
+        </div>
+        ${s.image
+          ? `<img class="thumb" src="${s.image}" alt="${esc(s.name)}のスクリーンショット"><p class="muted">チェックするときに画像から文字を読み取ります。画像は保存しません。</p>`
+          : `<textarea class="text" placeholder="画面に表示される文言を貼り付けてください">${esc(s.text)}</textarea>`}
+      </div>`).join("");
+    $("run").disabled = screens.length === 0;
+  }
+
+  $("screens").addEventListener("input", (e) => {
+    const card = e.target.closest(".card");
+    const s = screens.find((x) => x.id === Number(card?.dataset.id));
+    if (!s) return;
+    if (e.target.classList.contains("name")) s.name = e.target.value;
+    if (e.target.classList.contains("text")) s.text = e.target.value;
+  });
+  $("screens").addEventListener("click", (e) => {
+    if (!e.target.classList.contains("remove")) return;
+    const id = Number(e.target.closest(".card").dataset.id);
+    screens.splice(screens.findIndex((x) => x.id === id), 1);
+    render();
+  });
+
+  $("add-text").onclick = () => addScreen({ name: `画面${screens.length + 1}`, text: "" });
+  $("add-image-btn").onclick = () => $("add-image").click();
+  $("add-image").onchange = async (e) => {
+    for (const file of e.target.files) {
+      if (file.size > 5 * 1024 * 1024) { alert(`${file.name} は5MBを超えています。`); continue; }
+      const image = await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(file); });
+      addScreen({ name: file.name.replace(/\.[^.]+$/, ""), image });
+    }
+    e.target.value = "";
+  };
+  $("load-samples").onclick = async () => {
+    const { samples } = await (await fetch("/api/samples")).json();
+    samples.forEach((s) => addScreen(s));
+  };
+  $("clear").onclick = () => { screens.length = 0; render(); $("results").hidden = true; };
+
+  $("run").onclick = async () => {
+    $("run").disabled = true;
+    $("status").textContent = screens.some((s) => s.image) ? "チェック中です（画像の文字の読み取りに時間がかかります）" : "チェック中です";
+    try {
+      const res = await fetch("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ screens: screens.map(({ name, text, image }) => ({ name, text, image })) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      showResults(data);
+      $("status").textContent = "";
+    } catch (e) {
+      $("status").innerHTML = `<span class="error">${esc(e.message)}</span>`;
+    } finally {
+      $("run").disabled = screens.length === 0;
+    }
+  };
+
+  function showResults(data) {
+    const count = (r, sev) => r.findings.filter((f) => f.severity === sev).length;
+    $("summary").innerHTML = `
+      <thead><tr><th>画面</th><th>${SEVERITY.high}</th><th>${SEVERITY.review}</th><th>状態</th></tr></thead>
+      <tbody>${data.results.map((r, i) => `
+        <tr><td><a href="#screen-${i}">${esc(r.name)}</a></td>
+          <td class="num">${count(r, "high")}</td><td class="num">${count(r, "review")}</td>
+          <td>${r.error ? `<span class="error">エラー</span>` : r.findings.length ? "要修正" : `<span class="ok">指摘なし</span>`}</td></tr>`).join("")}
+        <tr><th>合計</th><th class="num">${data.summary.high}</th><th class="num">${data.summary.review}</th><th></th></tr>
+      </tbody>`;
+
+    $("details").innerHTML = data.results.map((r, i) => `
+      <div class="card" id="screen-${i}">
+        <h3 style="margin:0 0 4px">${esc(r.name)}</h3>
+        <p class="muted" style="margin:0">${r.source === "image" ? `スクリーンショットから読み取り（${esc(data.ocrModel)}）` : "テキスト入力"}</p>
+        ${r.error ? `<p class="error">${esc(r.error)}</p>` : r.findings.length === 0 ? `<p class="ok">ルールに当てはまる表現は見つかりませんでした。</p>` : r.findings.map(renderFinding).join("")}
+        ${r.text ? `<details><summary>判定したテキストを見る</summary><pre>${esc(r.text)}</pre></details>` : ""}
+      </div>`).join("");
+
+    $("results").hidden = false;
+    $("results").scrollIntoView({ behavior: "smooth" });
+    $("footer").innerHTML = footerHtml(data.pack, data.checkedAt);
+  }
+
+  function renderFinding(f) {
+    return `
+      <div class="finding ${f.severity}">
+        <div class="row"><span class="badge ${f.severity}">${SEVERITY[f.severity]}</span><span class="muted">${esc(f.category)}</span></div>
+        <h4>${esc(f.title)}</h4>
+        <div class="ctx">…${esc(f.context.before)}<mark>${esc(f.context.match)}</mark>${esc(f.context.after)}…</div>
+        ${f.missing ? `<p style="margin:4px 0">同じ画面に見つからない事項: <strong>${f.missing.map(esc).join("、")}</strong></p>` : ""}
+        <p style="margin:4px 0">${esc(f.message)}</p>
+        <p style="margin:4px 0"><strong>直し方:</strong> ${esc(f.suggestion)}</p>
+        <p class="muted" style="margin:4px 0">根拠: ${esc(f.reference)}</p>
+      </div>`;
+  }
+
+  function footerHtml(pack, checkedAt) {
+    return `
+      <p>ルールパック: ${esc(pack.name)} v${esc(pack.version)}（${pack.ruleCount}ルール）${checkedAt ? ` / 実行日時: ${esc(new Date(checkedAt).toLocaleString("ja-JP"))}` : ""}</p>
+      <p>根拠: ${pack.basedOn.map((b) => `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.title)}</a>（${esc(b.revision)}）`).join("、")}</p>
+      <p>${esc(pack.disclaimer)}</p>`;
+  }
+
+  fetch("/api/rules").then((r) => r.json()).then((d) => { $("footer").innerHTML = footerHtml(d.pack); });
+  render();
+</script>
+</body>
+</html>
