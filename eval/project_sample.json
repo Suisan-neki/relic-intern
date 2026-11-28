@@ -1,0 +1,6 @@
+{
+  "name": "TaskFlow",
+  "banned_terms": [{"term": "リフレッシュ", "reason": "利用者に通じにくい"}, {"term": "ユーザー", "reason": "利用者は「あなた」か主語なしで書く"}],
+  "preferred_terms": [{"use": "ログアウト", "avoid": ["サインアウト"]}, {"use": "メール", "avoid": ["メールアドレス"]}],
+  "notes": ["ボタンは「〜する」の形で書く"]
+}
