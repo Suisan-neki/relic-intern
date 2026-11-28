@@ -1,0 +1,49 @@
+import type { CrossFinding, Finding } from "./review/types";
+
+const SEVERITY_LABEL = { high: "high", medium: "medium", low: "low" } as const;
+
+function findingLines(f: Finding): string[] {
+  const tag = `[${SEVERITY_LABEL[f.severity]}${f.needs_confirmation ? "・要確認" : ""}]`;
+  const head = f.quote ? `- ${tag} 「${f.quote}」（${f.location}）` : `- ${tag} ${f.location}`;
+  const lines = [head, `  - 問題: ${f.problem}`];
+  if (f.suggested_text) lines.push(`  - 修正案: 「${f.suggested_text}」`);
+  if (f.suggestion) lines.push(`  - 直し方: ${f.suggestion}`);
+  return lines;
+}
+
+/** AI エージェントにそのまま貼れる修正指示（設計書 8章） */
+export function toMarkdown(screens: { name: string; findings: Finding[] }[], cross: CrossFinding[] = []): string {
+  const parts = ["以下の画面の文言を修正してください。"];
+  if (cross.length) {
+    parts.push(
+      ["## 画面をまたいだ表記ゆれ",
+        ...cross.map((c) => {
+          const variants = c.variants.map((v) => `「${v.text}」（${v.screens.join("、")}）`).join("、");
+          return `- ${c.concept}: ${variants} を「${c.recommended}」に統一する。理由: ${c.reason}`;
+        })].join("\n"),
+    );
+  }
+  for (const s of screens) {
+    if (!s.findings.length) continue;
+    parts.push([`## 画面: ${s.name}`, ...s.findings.flatMap(findingLines)].join("\n"));
+  }
+  return parts.join("\n\n") + "\n";
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // クリップボードの権限がない環境向け
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
+}
