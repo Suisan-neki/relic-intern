@@ -8,7 +8,7 @@ const providerButton =
 
 /**
  * ログイン画面。Google と GitHub のログインは準備中で、押せないようにしている。
- * いまはゲストとして使う。ゲストの情報（プロジェクトのルール、今月の点検枚数）はこのブラウザにだけ保存する。
+ * いまはゲストとして使う。ゲストの情報（今月の点検枚数）はこのブラウザにだけ保存する。
  */
 export function GuestLogin() {
   const router = useRouter();
@@ -18,7 +18,7 @@ export function GuestLogin() {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6">
         <h1 className="text-xl font-bold text-slate-900">ゲストとして利用中です</h1>
-        <p className="mt-2 text-slate-600">プロジェクトのルールと今月の点検枚数は、このブラウザにだけ保存しています。</p>
+        <p className="mt-2 text-slate-600">今月の点検枚数は、このブラウザにだけ保存しています。</p>
         <button type="button" className="mt-5 rounded-md border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50" onClick={() => setSession(null)}>
           ゲストでの利用を終える
         </button>
@@ -41,7 +41,7 @@ export function GuestLogin() {
         GoogleとGitHubでのログインは準備中です。いまはゲストとしてお使いください。
       </p>
       <div className="my-5 h-px bg-slate-200" />
-      <p className="mb-3 text-sm text-slate-600">登録は不要です。プロジェクトのルールと今月の点検枚数は、このブラウザにだけ保存します。</p>
+      <p className="mb-3 text-sm text-slate-600">登録は不要です。今月の点検枚数は、このブラウザにだけ保存します。</p>
       <button
         type="button"
         className="w-full rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"

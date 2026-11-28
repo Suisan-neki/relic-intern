@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CrossPanel, type CrossState } from "@/components/CrossPanel";
-import { RulesPanel, useActiveProject } from "@/components/RulesPanel";
 import { ScreenCard, type ScreenItem } from "@/components/ScreenCard";
 import { SEVERITY_TEXT } from "@/components/Badges";
 import { MEDICAL_SEVERITY_TEXT } from "@/components/MedicalAdFindings";
@@ -13,9 +12,8 @@ import { ACCEPT_TYPES, ImageError, type PreparedImage, prepareImage } from "@/li
 import { checkTexts } from "@/lib/medicalAd/check";
 import { medicalAdRulePack } from "@/lib/medicalAd/rules";
 import type { MedicalFinding } from "@/lib/medicalAd/types";
-import { rulesProblem } from "@/lib/review/limits";
 import { CATEGORIES, type CategoryId, categoryOf } from "@/lib/review/rules";
-import type { Finding, ProjectRules, Severity } from "@/lib/review/types";
+import type { Finding, Severity } from "@/lib/review/types";
 import { FREE_LIMIT } from "@/lib/site";
 import { DEFAULT_USAGE, USAGE_KEY, type Usage, addUsage, useStoredJSON, usedThisMonth } from "@/lib/storage";
 
@@ -44,7 +42,6 @@ function uniqueName(name: string, taken: Set<string>) {
 }
 
 export function ReviewApp() {
-  const { active } = useActiveProject();
   const [usage] = useStoredJSON<Usage>(USAGE_KEY, DEFAULT_USAGE);
   const [items, setItems] = useState<ScreenItem[]>([]);
   const [cross, setCross] = useState<CrossState>({ status: "idle" });
@@ -80,10 +77,6 @@ export function ReviewApp() {
   // ページを離れるときにプレビュー用の object URL を解放する
   useEffect(() => () => itemsRef.current.forEach((x) => URL.revokeObjectURL(x.previewUrl)), []);
 
-  const rulesForRequest = (): ProjectRules | null => {
-    const r: ProjectRules = { name: active.name, banned_terms: active.banned_terms, preferred_terms: active.preferred_terms, notes: active.notes };
-    return r.banned_terms.length || r.preferred_terms.length || r.notes.some((n) => n.trim()) ? r : null;
-  };
 
   const addFiles = (list: FileList | File[]) => {
     const incoming = Array.from(list);
@@ -118,7 +111,7 @@ export function ReviewApp() {
     setCross({ status: "idle" });
   };
 
-  const reviewOne = async (id: string, rules: ProjectRules | null) => {
+  const reviewOne = async (id: string) => {
     const file = files.current.get(id);
     const item = itemsRef.current.find((x) => x.id === id);
     if (!file || !item) return;
@@ -129,7 +122,7 @@ export function ReviewApp() {
         img = await prepareImage(file);
         prepared.current.set(id, img);
       }
-      const result = await postReview(img.blob, item.name, rules);
+      const result = await postReview(img.blob, item.name, null);
       addUsage(1);
       patch(id, { status: "done", result, tall: img.tall });
     } catch (e) {
@@ -159,11 +152,6 @@ export function ReviewApp() {
 
   const run = async (ids: string[]) => {
     if (!ids.length || running) return;
-    const problem = rulesProblem(active);
-    if (problem) {
-      setNotice({ kind: "warn", text: `${problem}プロジェクトのルールを直してから点検してください。` });
-      return;
-    }
     const remaining = FREE_LIMIT - usedThisMonth(usage);
     if (ids.length > remaining) {
       setNotice({
@@ -176,11 +164,10 @@ export function ReviewApp() {
     setNotice(null);
     setRunning(true);
     setCross({ status: "idle" });
-    const rules = rulesForRequest();
     updateItems((prev) =>
       prev.map((x) => (ids.includes(x.id) ? { ...x, status: "queued", result: undefined, error: undefined, fix: undefined } : x)),
     );
-    await pool(ids, CONCURRENCY, (id) => reviewOne(id, rules));
+    await pool(ids, CONCURRENCY, (id) => reviewOne(id));
     // 画面横断の照合が終わるまで、画面の追加・削除と再点検を止めておく
     await runCross();
     setRunning(false);
@@ -191,7 +178,7 @@ export function ReviewApp() {
     if (!item?.result) return;
     patch(id, { fix: { status: "running" } });
     try {
-      const result = await postFix(item.result.texts, rulesForRequest());
+      const result = await postFix(item.result.texts, null);
       // 待っている間に点検し直された画面には、古い書き起こしの案を付けない
       if (itemsRef.current.find((x) => x.id === id)?.result !== item.result) return;
       patch(id, { fix: { status: "done", result } });
@@ -241,7 +228,6 @@ export function ReviewApp() {
 
   const downloadJson = () => {
     const data = {
-      project: active.name,
       screens: doneItems.map((x) => ({
         name: x.name,
         screen_purpose: x.result!.screen_purpose,
@@ -321,7 +307,6 @@ export function ReviewApp() {
         )}
       </section>
 
-      <RulesPanel />
 
       {doneItems.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white p-4" aria-label="結果の概要">
@@ -356,7 +341,7 @@ export function ReviewApp() {
               </button>
             ))}
             <span className="mx-1 h-5 w-px bg-slate-200" />
-            {CATEGORIES.map((c) => (
+            {CATEGORIES.filter((c) => c.id !== "PJ").map((c) => (
               <button key={c.id} type="button" aria-pressed={catFilter[c.id]} className={chip(catFilter[c.id])} onClick={() => setCatFilter({ ...catFilter, [c.id]: !catFilter[c.id] })}>
                 {c.label}
               </button>
