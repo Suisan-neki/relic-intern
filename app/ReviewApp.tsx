@@ -263,10 +263,8 @@ export function ReviewApp() {
 
   return (
     <div className="space-y-5">
-      <RulesPanel />
-
       <section
-        className={`rounded-xl border-2 border-dashed bg-white p-6 text-center transition ${dragging ? "border-blue-500 bg-blue-50" : "border-slate-300"}`}
+        className={`rounded-xl border-2 border-dashed bg-white px-6 py-10 text-center transition ${dragging ? "border-blue-500 bg-blue-50" : "border-slate-300"}`}
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -322,6 +320,8 @@ export function ReviewApp() {
           </p>
         )}
       </section>
+
+      <RulesPanel />
 
       {doneItems.length > 0 && (
         <section className="rounded-xl border border-slate-200 bg-white p-4" aria-label="結果の概要">
