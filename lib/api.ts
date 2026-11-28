@@ -1,4 +1,5 @@
 import type { ApiError, CrossReview, ProjectRules, ScreenReviewResponse } from "./review/types";
+import type { RewriteResponse } from "./rewrite/types";
 
 export class ClientError extends Error {
   constructor(public readonly code: string, message: string) {
@@ -57,4 +58,12 @@ export function postCross(screens: { name: string; texts: string[] }[]) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ screens }),
   })) as Promise<CrossReview>;
+}
+
+export function postRewrite(texts: string[], rules: ProjectRules | null, medicalAd: boolean) {
+  return postWithRetry("/api/rewrite", () => ({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texts, projectRules: rules, medicalAd }),
+  })) as Promise<RewriteResponse>;
 }

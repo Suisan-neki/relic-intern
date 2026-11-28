@@ -7,7 +7,7 @@ import { RulesPanel, useActiveProject } from "@/components/RulesPanel";
 import { ScreenCard, type ScreenItem } from "@/components/ScreenCard";
 import { SEVERITY_TEXT } from "@/components/Badges";
 import { MEDICAL_SEVERITY_TEXT } from "@/components/MedicalAdFindings";
-import { ClientError, postCross, postReview } from "@/lib/api";
+import { ClientError, postCross, postReview, postRewrite } from "@/lib/api";
 import { copyText, toMarkdown } from "@/lib/copy";
 import { ACCEPT_TYPES, ImageError, type PreparedImage, prepareImage } from "@/lib/image";
 import { checkTexts } from "@/lib/medicalAd/check";
@@ -178,11 +178,33 @@ export function ReviewApp() {
     setRunning(true);
     setCross({ status: "idle" });
     const rules = rulesForRequest();
-    updateItems((prev) => prev.map((x) => (ids.includes(x.id) ? { ...x, status: "queued", result: undefined, error: undefined } : x)));
+    updateItems((prev) =>
+      prev.map((x) => (ids.includes(x.id) ? { ...x, status: "queued", result: undefined, error: undefined, rewrite: undefined } : x)),
+    );
     await pool(ids, CONCURRENCY, (id) => reviewOne(id, rules));
     // 画面横断の照合が終わるまで、画面の追加・削除と再点検を止めておく
     await runCross();
     setRunning(false);
+  };
+
+  const rewriteOne = async (id: string) => {
+    const item = itemsRef.current.find((x) => x.id === id);
+    if (!item?.result) return;
+    patch(id, { rewrite: { status: "running" } });
+    try {
+      const result = await postRewrite(item.result.texts, rulesForRequest(), medicalOn);
+      // 待っている間に点検し直された画面には、古い書き起こしの案を付けない
+      if (itemsRef.current.find((x) => x.id === id)?.result !== item.result) return;
+      patch(id, { rewrite: { status: "done", result } });
+    } catch (e) {
+      patch(id, { rewrite: { status: "error", message: e instanceof ClientError ? e.message : "書き直し案を作れませんでした。もう一度お試しください。" } });
+    }
+  };
+
+  const toggleMedical = (on: boolean) => {
+    setMedicalOn(on);
+    // 書き直し案は医療広告のルールでも再検査しているので、切り替えたら作り直してもらう
+    updateItems((prev) => prev.map((x) => (x.rewrite?.status === "done" ? { ...x, rewrite: undefined } : x)));
   };
 
   const pending = items.filter((x) => x.status === "queued" || x.status === "error");
@@ -215,9 +237,11 @@ export function ReviewApp() {
     return c;
   }, [doneItems]);
 
+  const rewritesOf = (x: ScreenItem) => (x.rewrite?.status === "done" ? x.rewrite.result.suggestions : []);
+
   const copyAll = async () => {
     const md = toMarkdown(
-      doneItems.map((x) => ({ name: x.name, findings: visibleOf(x.result!.findings), medical: medicalById.get(x.id) })),
+      doneItems.map((x) => ({ name: x.name, findings: visibleOf(x.result!.findings), medical: medicalById.get(x.id), rewrites: rewritesOf(x) })),
       cross.status === "done" ? cross.findings : [],
     );
     setToast((await copyText(md)) ? "指摘をコピーしました" : "コピーできませんでした");
@@ -231,6 +255,7 @@ export function ReviewApp() {
         screen_purpose: x.result!.screen_purpose,
         findings: x.result!.findings,
         ...(medicalOn && { medical_ad_findings: medicalById.get(x.id) ?? [] }),
+        ...(x.rewrite?.status === "done" && { rewrite_suggestions: x.rewrite.result.suggestions }),
       })),
       ...(medicalOn && { medical_ad_rule_pack: { name: medicalAdRulePack.name, version: medicalAdRulePack.version, based_on: medicalAdRulePack.basedOn } }),
       cross_findings: cross.status === "done" ? cross.findings : [],
@@ -265,7 +290,7 @@ export function ReviewApp() {
         <p className="text-slate-700">点検したい画面のスクリーンショットをここにドラッグ&ドロップ</p>
         <p className="mt-1 text-sm text-slate-500">PNG、JPEG、WebP・最大{MAX_FILES}枚・1枚10MBまで</p>
         <label className="mt-4 inline-flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="h-4 w-4" checked={medicalOn} onChange={(e) => setMedicalOn(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4" checked={medicalOn} onChange={(e) => toggleMedical(e.target.checked)} />
           医療広告ガイドラインでも点検する
         </label>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
@@ -364,9 +389,12 @@ export function ReviewApp() {
             medical={medicalOn ? (medicalById.get(item.id) ?? null) : null}
             disabled={running}
             onRetry={() => run([item.id])}
+            onRewrite={() => rewriteOne(item.id)}
             onRemove={() => removeItem(item.id)}
             onCopy={async () => {
-              const md = toMarkdown([{ name: item.name, findings: visibleOf(item.result!.findings), medical: medicalById.get(item.id) }]);
+              const md = toMarkdown([
+                { name: item.name, findings: visibleOf(item.result!.findings), medical: medicalById.get(item.id), rewrites: rewritesOf(item) },
+              ]);
               setToast((await copyText(md)) ? `${item.name}の指摘をコピーしました` : "コピーできませんでした");
             }}
           />
