@@ -1,0 +1,89 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "screen_purpose",
+    "findings",
+    "texts"
+  ],
+  "properties": {
+    "screen_purpose": {
+      "type": "string",
+      "description": "この画面で利用者が何をするかの推定（1文）"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "severity",
+          "needs_confirmation",
+          "quote",
+          "location",
+          "problem",
+          "suggestion",
+          "suggested_text"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "enum": [
+              "AI-01",
+              "AI-02",
+              "AI-03",
+              "AI-04",
+              "TX-01",
+              "TX-02",
+              "TX-03",
+              "TX-04",
+              "TX-05",
+              "TX-06",
+              "LY-01",
+              "LY-02",
+              "LY-03",
+              "PJ-01"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "needs_confirmation": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "suggestion": {
+            "type": "string"
+          },
+          "suggested_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "画面に写っている文字列を上から順に書き写したもの"
+    }
+  }
+}

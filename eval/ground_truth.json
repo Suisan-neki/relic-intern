@@ -1,0 +1,473 @@
+{
+  "_note": "rules: 正解とみなすルールID。match: 指摘の quote/location/problem のどれかに含まれていれば同じ問題とみなす文字列（いずれか一つ）。optional: 見つけなくても見逃し扱いにしない。 must_not: これを含む文字列を quote にした指摘は誤検出（正当な表示を問題扱いした）として数える。",
+  "01_reserve_home": [
+    {
+      "id": "meta",
+      "rules": [
+        "AI-03"
+      ],
+      "match": [
+        "このセクション"
+      ]
+    },
+    {
+      "id": "unverified",
+      "rules": [
+        "AI-02"
+      ],
+      "match": [
+        "未確認"
+      ]
+    },
+    {
+      "id": "mvp",
+      "rules": [
+        "AI-01",
+        "AI-04"
+      ],
+      "match": [
+        "MVP",
+        "モック"
+      ]
+    },
+    {
+      "id": "placeholder",
+      "rules": [
+        "AI-04",
+        "AI-01",
+        "AI-03"
+      ],
+      "match": [
+        "ここに"
+      ]
+    },
+    {
+      "id": "dummy_name",
+      "rules": [
+        "AI-04"
+      ],
+      "match": [
+        "山田太郎"
+      ]
+    },
+    {
+      "id": "dummy_mail",
+      "rules": [
+        "AI-04"
+      ],
+      "match": [
+        "example.com"
+      ]
+    },
+    {
+      "id": "submit_en",
+      "rules": [
+        "TX-02",
+        "TX-01",
+        "TX-04"
+      ],
+      "match": [
+        "Submit"
+      ]
+    },
+    {
+      "id": "equal_buttons",
+      "rules": [
+        "LY-02",
+        "TX-04"
+      ],
+      "match": [
+        "キャンセル"
+      ]
+    },
+    {
+      "id": "date_format",
+      "rules": [
+        "TX-01",
+        "TX-06"
+      ],
+      "match": [
+        "2025/12/06",
+        "12月6日"
+      ],
+      "optional": true
+    }
+  ],
+  "02_pricing": [
+    {
+      "id": "subsc",
+      "rules": [
+        "TX-01"
+      ],
+      "match": [
+        "サブスク"
+      ]
+    },
+    {
+      "id": "provisional",
+      "rules": [
+        "AI-02"
+      ],
+      "match": [
+        "仮置き",
+        "要確認"
+      ]
+    },
+    {
+      "id": "price_far",
+      "rules": [
+        "LY-01"
+      ],
+      "match": [
+        "価格",
+        "月額",
+        "980",
+        "料金"
+      ]
+    },
+    {
+      "id": "same_cta",
+      "rules": [
+        "LY-02",
+        "TX-04"
+      ],
+      "match": [
+        "はじめる"
+      ]
+    },
+    {
+      "id": "credit",
+      "rules": [
+        "TX-01",
+        "TX-03"
+      ],
+      "match": [
+        "クレジット"
+      ]
+    }
+  ],
+  "03_settings": [
+    {
+      "id": "error",
+      "rules": [
+        "TX-05"
+      ],
+      "match": [
+        "エラーが発生",
+        "500"
+      ]
+    },
+    {
+      "id": "varname",
+      "rules": [
+        "AI-01"
+      ],
+      "match": [
+        "isNotificationEnabled"
+      ]
+    },
+    {
+      "id": "jargon",
+      "rules": [
+        "TX-02",
+        "TX-03"
+      ],
+      "match": [
+        "インバリデート",
+        "アクセストークン"
+      ]
+    },
+    {
+      "id": "dummy",
+      "rules": [
+        "AI-04"
+      ],
+      "match": [
+        "テストユーザー",
+        "example.com"
+      ]
+    },
+    {
+      "id": "ok_button",
+      "rules": [
+        "TX-04",
+        "LY-02"
+      ],
+      "match": [
+        "OK"
+      ]
+    },
+    {
+      "id": "login_signout",
+      "rules": [
+        "TX-01"
+      ],
+      "match": [
+        "サインアウト"
+      ]
+    },
+    {
+      "id": "digest",
+      "rules": [
+        "TX-03"
+      ],
+      "match": [
+        "ダイジェスト"
+      ],
+      "optional": true
+    }
+  ],
+  "04_clinic_form": [
+    {
+      "id": "meta",
+      "rules": [
+        "AI-03"
+      ],
+      "match": [
+        "このフォーム"
+      ]
+    },
+    {
+      "id": "required_mark",
+      "rules": [
+        "TX-06",
+        "TX-01"
+      ],
+      "match": [
+        "必須",
+        "*",
+        "＊"
+      ]
+    },
+    {
+      "id": "internal",
+      "rules": [
+        "AI-01"
+      ],
+      "match": [
+        "内部用"
+      ]
+    },
+    {
+      "id": "unverified",
+      "rules": [
+        "AI-02"
+      ],
+      "match": [
+        "正確性",
+        "確認していません"
+      ]
+    },
+    {
+      "id": "notice_after_submit",
+      "rules": [
+        "LY-03",
+        "LY-01"
+      ],
+      "match": [
+        "ご予約の前に",
+        "発熱",
+        "保険証"
+      ]
+    },
+    {
+      "id": "format_placeholder",
+      "rules": [
+        "TX-06",
+        "AI-04",
+        "TX-03"
+      ],
+      "match": [
+        "YYYY",
+        "000-0000"
+      ]
+    },
+    {
+      "id": "send_button",
+      "rules": [
+        "TX-04"
+      ],
+      "match": [
+        "送信"
+      ],
+      "optional": true
+    }
+  ],
+  "05_clean_login": [],
+  "_must_not": {
+    "05_clean_login": [
+      "予約の確認や変更にはログインが必要です"
+    ],
+    "06_ec_product": [
+      "表示価格は税込"
+    ],
+    "07_dashboard_dark": [
+      "例: 年末年始"
+    ],
+    "08_signup": [
+      "例: hanako"
+    ],
+    "09_clean_settings": [
+      "例: 山田 花子",
+      "表示名は先生"
+    ],
+    "10_clean_done": [
+      "迷惑メールフォルダ",
+      "KM-20251206"
+    ]
+  },
+  "06_ec_product": [
+    {
+      "id": "enum_value",
+      "rules": [
+        "AI-01"
+      ],
+      "match": [
+        "IN_STOCK"
+      ]
+    },
+    {
+      "id": "lorem",
+      "rules": [
+        "AI-04"
+      ],
+      "match": [
+        "Lorem"
+      ]
+    },
+    {
+      "id": "cart_yure",
+      "rules": [
+        "TX-01"
+      ],
+      "match": [
+        "カートに追加",
+        "買い物かご"
+      ]
+    },
+    {
+      "id": "shipping_far",
+      "rules": [
+        "LY-01",
+        "LY-03"
+      ],
+      "match": [
+        "送料",
+        "配送"
+      ]
+    },
+    {
+      "id": "image_placeholder",
+      "rules": [
+        "AI-04"
+      ],
+      "match": [
+        "商品画像"
+      ]
+    }
+  ],
+  "07_dashboard_dark": [
+    {
+      "id": "phase",
+      "rules": [
+        "AI-01"
+      ],
+      "match": [
+        "Phase 2"
+      ]
+    },
+    {
+      "id": "jargon",
+      "rules": [
+        "TX-03",
+        "TX-02"
+      ],
+      "match": [
+        "CVR",
+        "MAU",
+        "LTV"
+      ]
+    },
+    {
+      "id": "fetch_error",
+      "rules": [
+        "TX-05"
+      ],
+      "match": [
+        "取得に失敗"
+      ]
+    },
+    {
+      "id": "delete_same",
+      "rules": [
+        "LY-02"
+      ],
+      "match": [
+        "削除"
+      ]
+    }
+  ],
+  "08_signup": [
+    {
+      "id": "ai_note",
+      "rules": [
+        "AI-02"
+      ],
+      "match": [
+        "正確でない",
+        "仮です"
+      ]
+    },
+    {
+      "id": "terms_after",
+      "rules": [
+        "LY-03",
+        "LY-01"
+      ],
+      "match": [
+        "同意",
+        "利用規約"
+      ]
+    },
+    {
+      "id": "user_sama",
+      "rules": [
+        "TX-01",
+        "AI-03"
+      ],
+      "match": [
+        "ユーザー様",
+        "お客様"
+      ]
+    }
+  ],
+  "09_clean_settings": [
+    {
+      "id": "no_change_action",
+      "rules": [
+        "TX-05",
+        "LY-02",
+        "TX-04",
+        "LY-01"
+      ],
+      "match": [
+        "ログイン方法"
+      ],
+      "optional": true
+    },
+    {
+      "id": "save_far",
+      "rules": [
+        "LY-01",
+        "LY-02",
+        "LY-03"
+      ],
+      "match": [
+        "変更を保存"
+      ],
+      "optional": true
+    }
+  ],
+  "10_clean_done": [],
+  "11_ec_cart": []
+}
